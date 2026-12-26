@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - readme: known PsychoPy issue: the Button Box component with Store first replaces button A (0) by a later press
 - added: *Debounce time* of the buttons in Device Manager (`debounceTime` in Coder): drops the bounces of a button within this time (ms). The default is 0, off, as before; 10 is a good value
 - fixed: an experiment that opened a BITSI 2018 at the moment that it was just back after its restart could still stop with "Could not open port": the plugin now tries again for up to 2 s
+- readme: a button also bounces when it is released
 
 ## [0.1.3] - 2026-12-05
 
