@@ -74,6 +74,7 @@ Responses that span several Routines (start in one, end in a later one) are kept
 
 - The Button Box component saves `[name].rt` from an attribute it never fills: the reaction times in the data file stay empty. Add a Code component after it, *End Routine*: `thisExp.addData('buttonBox.rt', buttonBox.rt)` (with the name of the component).
 - The Button Box component uses the first button device in Device Manager, whatever device is chosen. With only a Radboud Buttonbox device this doesn't matter; don't add a Keyboard Button Box device next to it.
+- The Button Box component with *Store* first replaces button A by a later press, because its number is 0 (seen in 2026.2.5; the other buttons are right). With *Force end of Routine* on, only a press in the same frame can do that. With it off, use *Store* all and take the first one.
 - The Sound Sensor component with *Store* first response keeps the last one.
 
 **Testing without a box:** PsychoPy's own *Keyboard Button Box* backend of the Button Box component uses keys as buttons (the dummy mode of the OpenSesame plugin). The Trigger and Control components need a box.

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - changed: the error for a port that can't be opened lists the serial ports of the computer
 - readme: COM port numbers, two boxes on one computer, services on Windows
 - fixed: when the box was lost during an experiment (e.g. unplugged), only the first error gave the cause and later ones "The reader thread of the Radboud Buttonbox has stopped"; now each one gives the cause. An error while sending a trigger or a command says that it is the Radboud Buttonbox, and its port
+- readme: known PsychoPy issue: the Button Box component with Store first replaces button A (0) by a later press
 
 ## [0.1.3] - 2026-12-05
 
