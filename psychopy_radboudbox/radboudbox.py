@@ -48,8 +48,8 @@ from psychopy.hardware.soundsensor import (BaseSoundSensorGroup,
                                            SoundSensorResponse)
 
 from . import portcheck
-from .debounce import (BUTTONS, DEBOUNCE_TIME_MAX, Debouncer,
-                       is_debounce_time)
+from .debounce import (BUTTONS, DEBOUNCE_TIME_DEFAULT, DEBOUNCE_TIME_MAX,
+                       Debouncer, is_debounce_time)
 from .portcheck import RadboudboxError
 
 # The box sends S or V once after a Detect Sound or Detect Voice command
@@ -679,11 +679,11 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
     debounceTime : int or float
         ms: drops a change of a button within this time of its previous
         change, together with the change that undoes it (the contacts of a
-        button can bounce). 0 (default): off.
+        button can bounce). Default 10, 0: off.
     """
 
     def __init__(self, port='', extendedMode=True, wrongPortSettings='error',
-                 channels=len(BUTTONS), debounceTime=0):
+                 channels=len(BUTTONS), debounceTime=DEBOUNCE_TIME_DEFAULT):
         if not isinstance(channels, int) or isinstance(channels, bool) \
                 or not 1 <= channels <= len(BUTTONS):
             raise RadboudboxError(f'channels should be the number of buttons, '

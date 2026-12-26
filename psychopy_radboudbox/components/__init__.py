@@ -37,6 +37,7 @@ from psychopy.experiment.components.soundsensor import SoundSensorComponent
 from psychopy.experiment.devices import DeviceBackend
 from psychopy.localization import _translate
 
+from ..debounce import DEBOUNCE_TIME_DEFAULT
 from ..radboudbox import COMMANDS, VALUE_COMMANDS
 
 HERE = Path(__file__).parent
@@ -90,8 +91,8 @@ class RadboudboxButtonBoxBackend(DeviceBackend):
     def getParams(self):
         params, order = _device_params(self.profile or {})
         params['radboudboxDebounceTime'] = Param(
-            0, valType='num', inputType='single', categ='Basic',
-            label=_translate('Debounce time (ms)'),
+            DEBOUNCE_TIME_DEFAULT, valType='num', inputType='single',
+            categ='Basic', label=_translate('Debounce time (ms)'),
             hint=_translate('Drops bounces of the buttons within this time, '
                             '0: off'))
         return params, order + ['radboudboxDebounceTime']

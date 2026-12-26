@@ -108,19 +108,19 @@ def make_experiment():
 
 
 def test_debounce_time_of_a_device(tmp_path, device_config):
-    """Off for a device that was made before there was a debounce time."""
+    """Also on for a device from before there was a debounce time."""
     device = prefs.devices['radboudbox']
-    assert device.params['radboudboxDebounceTime'].val == 0
+    assert device.params['radboudboxDebounceTime'].val == 10
     script = make_experiment().writeScript(str(tmp_path / 'test.psyexp'))
-    assert '    debounceTime=0.0,\n' in script
+    assert '    debounceTime=10.0,\n' in script
     data = device.getJSON()
     del data['params']['radboudboxDebounceTime']
     old = RadboudboxButtonBoxBackend.fromJSON(data)
     assert old.params['radboudboxPort'].val == '/dev/fakebox0'
-    assert old.params['radboudboxDebounceTime'].val == 0
-    device.params['radboudboxDebounceTime'].val = '10'
+    assert old.params['radboudboxDebounceTime'].val == 10
+    device.params['radboudboxDebounceTime'].val = '0'
     script = make_experiment().writeScript(str(tmp_path / 'test.psyexp'))
-    assert '    debounceTime=10.0,\n' in script
+    assert '    debounceTime=0.0,\n' in script
     # The sound and voice key have none
     assert script.count('debounceTime') == 1
 

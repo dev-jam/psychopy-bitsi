@@ -193,7 +193,8 @@ def test_timestamps_while_python_code_runs(fake_box):
     import threading
     before = sys.getswitchinterval()
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    # Presses without releases, faster than anybody can
+    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=0)
     assert sys.getswitchinterval() == 0.0005
     stop = threading.Event()
 
@@ -243,9 +244,19 @@ def press_with_bounce(box, bounce='aA'):
         box.press(character)
 
 
-def test_bounces_stay_by_default(fake_box):
+def test_debounce_time_is_on_by_default(fake_box):
     box = fake_box(PORT)
     buttons = RadboudboxButtonGroup(port=PORT)
+    assert buttons.debounceTime == 10
+    # Read together: one time, also on a busy computer
+    box.press('AaA')
+    time.sleep(0.05)
+    assert [r.value for r in buttons.getResponses()] == [True]
+
+
+def test_bounces_stay_without_debounce_time(fake_box):
+    box = fake_box(PORT)
+    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=0)
     press_with_bounce(box)
     time.sleep(0.05)
     assert [r.value for r in buttons.getResponses()] == [True, False, True]
