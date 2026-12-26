@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: an experiment that opened a BITSI 2018 just after another one had closed it could stop with "Could not find the Radboud Buttonbox", "Could not open port" or "Could not access the Radboud Buttonbox": the box restarts 0.6 s after its port was closed, and is then gone for 0.4 s. The plugin now waits up to 2 s for the box, and opens it again when it goes away while it is opened
+
 ## [0.1.3] - 2026-12-05
 
 - readme: tested with a BITSI 2018 sound key in the Builder GUI on Debian trixie (the demo hung after the first beep on one of two computers); not confirmed on Windows; PsychoPy Studio only installs plugins from PsychoPy's plugin index

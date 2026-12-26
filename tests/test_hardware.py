@@ -3,9 +3,11 @@
 
 """The hardware classes with a simulated box (conftest.py)."""
 
+import threading
 import time
 
 import pytest
+import serial
 from psychopy import core
 from psychopy.hardware.manager import DeviceManager
 
@@ -14,7 +16,7 @@ from psychopy_radboudbox.radboudbox import (RadboudboxButtonGroup,
                                             RadboudboxError,
                                             RadboudboxSoundSensorGroup)
 
-from conftest import ID_2014, ID_SIMPLE
+from conftest import ID_2014, ID_SIMPLE, FakeSerial
 
 PORT = '/dev/fakebox0'
 
@@ -50,6 +52,47 @@ def test_missing_id_string_warns_and_opens(fake_box):
     device = RadboudboxDevice(port=PORT)
     assert device.idString == 'USB serial timeout'
     device.close()
+
+
+@pytest.mark.parametrize('port', [PORT, ''])
+def test_box_that_restarts_is_awaited(fake_box, monkeypatch, port):
+    """A BITSI 2018 is gone for a moment after its port was closed."""
+    from rusocsci import utils
+    monkeypatch.setattr(utils, 'serialList', lambda: list(FakeSerial.boxes))
+    timer = threading.Timer(0.5, fake_box, (PORT,))
+    timer.start()
+    try:
+        device = RadboudboxDevice(port=port)
+    finally:
+        timer.join()
+    assert device.port == PORT
+    device.close()
+
+
+def test_box_goes_away_while_it_is_opened(fake_box, monkeypatch):
+    fake_box(PORT)
+    lost = []
+
+    def set_dtr(self, value, original=FakeSerial.setDTR):
+        if not lost:
+            lost.append(True)
+            raise serial.SerialException('device disconnected')
+        original(self, value)
+    monkeypatch.setattr(FakeSerial, 'setDTR', set_dtr)
+    device = RadboudboxDevice(port=PORT)
+    assert lost and device.idString == 'BITSI_extend mode, Ready! w:2018'
+    device.close()
+
+
+def test_box_keeps_going_away(fake_box, monkeypatch):
+    fake_box(PORT)
+
+    def set_dtr(self, value):
+        raise serial.SerialException('device disconnected')
+    monkeypatch.setattr(FakeSerial, 'setDTR', set_dtr)
+    with pytest.raises(RadboudboxError, match='Could not access.*'
+                                              'disconnected'):
+        RadboudboxDevice(port=PORT)
 
 
 def test_missing_port_is_an_error(fake_box):

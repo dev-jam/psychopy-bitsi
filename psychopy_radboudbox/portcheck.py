@@ -284,6 +284,13 @@ def usb_port_info():
                                      usb_info.get(os.path.realpath(port)))
 
 
+def port_exists(port):
+    """Whether the computer has this port now. Windows has no file for it."""
+    from serial.tools import list_ports
+    return os.path.exists(port) or any(
+        info.device.upper() == port.upper() for info in list_ports.comports())
+
+
 def list_buttonbox_ports():
     """The ports of the connected buttonboxes (by USB vendor id), with
     pyserial's information. Never raises: Builder calls it to list the

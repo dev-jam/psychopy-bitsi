@@ -113,8 +113,12 @@ class FakeSerial:
 @pytest.fixture
 def fake_box(monkeypatch):
     """Returns a function that connects a FakeBox to a port name."""
+    from psychopy_radboudbox import portcheck
     FakeSerial.boxes = {}
     monkeypatch.setattr(serial, 'Serial', FakeSerial)
+    # The port names of the fake boxes are not files
+    monkeypatch.setattr(portcheck, 'port_exists',
+                        lambda port: port in FakeSerial.boxes)
 
     def connect(port='/dev/fakebox0', **kwargs):
         box = FakeBox(**kwargs)

@@ -62,6 +62,13 @@ ANALOG_IN_QUIET = 0.02  # (s) without a new digit: the answer is complete
 # this time. A character that arrives ends the read at once.
 READ_TIMEOUT = 0.05
 
+# (s) a BITSI 2018 restarts 0.6 s after its port was closed, e.g. by the
+# previous run, and is then gone for 0.4 s (measured)
+GONE_TIMEOUT = 2
+GONE_INTERVAL = 0.05
+# When the box goes away just while it is opened
+OPEN_ATTEMPTS = 3
+
 # Python lets a thread that runs Python code (e.g. the frame loop) keep the
 # GIL for sys.getswitchinterval(), 5 ms by default: the reader thread then
 # timestamps up to 5 ms late (measured: median 5.2 ms). While a box is open
@@ -190,15 +197,46 @@ class RadboudboxDevice(BaseDevice):
 
     # --- opening ---
 
+    @staticmethod
+    def _wait_for_port(port, device_id, serial_list):
+        """Returns the port of the box, which can be restarting now."""
+        end = time.monotonic() + GONE_TIMEOUT
+        while True:
+            last = time.monotonic() > end
+            if port:
+                # Still gone after this: opening it says so
+                if last or portcheck.port_exists(port):
+                    return port
+            else:
+                try:
+                    return portcheck.find_port(serial_list(), device_id)
+                except RadboudboxError:
+                    if last:
+                        raise
+            time.sleep(GONE_INTERVAL)
+
     def _open(self, port, device_id, wrong_port_settings):
+        for _ in range(OPEN_ATTEMPTS - 1):
+            try:
+                return self._open_port(port, device_id, wrong_port_settings)
+            except ConnectionError as e:
+                logging.debug(f'Opening the box again: {e}')
+        try:
+            return self._open_port(port, device_id, wrong_port_settings)
+        except ConnectionError as e:
+            raise RadboudboxError(str(e)) from e
+
+    def _open_port(self, port, device_id, wrong_port_settings):
+        """Opens the box and checks it. Raises a ConnectionError when the box
+        goes away meanwhile.
+        """
         try:
             from rusocsci import buttonbox, extended, utils
         except ImportError as e:
             raise RadboudboxError('The RuSocSci package could not be '
                                   'imported. Please install it: pip install '
                                   'rusocsci') from e
-        if not port:
-            port = portcheck.find_port(utils.serialList(), device_id)
+        port = self._wait_for_port(port, device_id, utils.serialList)
         # rusocsci reads the ID string of the box, but doesn't keep it
         id_strings = []
         open_port = utils.open
@@ -214,7 +252,7 @@ class RadboudboxDevice(BaseDevice):
             else:
                 box = buttonbox.Buttonbox(port=port)
         except Exception as e:
-            raise RadboudboxError(f'Could not access the Radboud Buttonbox '
+            raise ConnectionError(f'Could not access the Radboud Buttonbox '
                                   f'on port {port}: {e}') from e
         finally:
             utils.open = open_port
