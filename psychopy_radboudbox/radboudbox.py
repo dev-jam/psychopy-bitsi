@@ -240,6 +240,7 @@ class RadboudboxDevice(BaseDevice):
                                   'imported. Please install it: pip install '
                                   'rusocsci') from e
         port = self._wait_for_port(port, device_id, utils.serialList)
+        portcheck.check_port_name(port)
         # rusocsci reads the ID string of the box, but doesn't keep it
         id_strings = []
         open_port = utils.open
@@ -261,8 +262,13 @@ class RadboudboxDevice(BaseDevice):
             utils.open = open_port
         # rusocsci logs the reason and doesn't raise an exception
         if box._device is None:
+            if portcheck.is_inactive_port(port):
+                raise RadboudboxError(
+                    portcheck.PORT_NOT_ACTIVE.format(port=port))
             raise RadboudboxError(f'Could not open port {port} of the Radboud '
-                                  f'Buttonbox, see the log for the reason')
+                                  f'Buttonbox, see the log for the reason. '
+                                  f'Serial ports of this computer: '
+                                  f'{portcheck.serial_ports()}')
         self.idString = id_strings[0] if id_strings else None
         check = portcheck.PortCheck(wrong_port_settings)
         try:

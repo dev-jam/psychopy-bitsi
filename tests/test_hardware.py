@@ -3,14 +3,20 @@
 
 """The hardware classes with a simulated box (conftest.py)."""
 
+import contextlib
+import sys
 import threading
 import time
+import types
 
 import pytest
 import serial
 from psychopy import core
 from psychopy.hardware.manager import DeviceManager
+from serial.tools import list_ports
+from serial.tools.list_ports_common import ListPortInfo
 
+from psychopy_radboudbox import portcheck
 from psychopy_radboudbox.radboudbox import (RadboudboxButtonGroup,
                                             RadboudboxDevice,
                                             RadboudboxError,
@@ -96,8 +102,54 @@ def test_box_keeps_going_away(fake_box, monkeypatch):
 
 
 def test_missing_port_is_an_error(fake_box):
-    with pytest.raises(RadboudboxError, match='Could not open port'):
+    with pytest.raises(RadboudboxError, match='Could not open port.*'
+                       'Serial ports of this computer: '):
         RadboudboxDevice(port='/dev/nothing')
+
+
+def windows(monkeypatch, ports, ports_of_drivers):
+    """Windows with these devices (port, serial number), and the ports that
+    the drivers made (None: can't be read).
+    """
+    found = []
+    for port, serial_number in ports:
+        info = ListPortInfo(port, skip_link_detection=True)
+        info.vid, info.pid, info.serial_number = 0x16C0, 0x0483, serial_number
+        info.description = f'USB Serial Device ({port})'
+        found.append(info)
+    monkeypatch.setattr(list_ports, 'comports', lambda: found)
+    names = list(ports_of_drivers or ())
+
+    def open_key(key, path):
+        if ports_of_drivers is None:
+            raise PermissionError(path)
+        return contextlib.nullcontext()
+    monkeypatch.setitem(sys.modules, 'winreg', types.SimpleNamespace(
+        HKEY_LOCAL_MACHINE=None, OpenKey=open_key,
+        QueryInfoKey=lambda key: (0, len(names), 0),
+        EnumValue=lambda key, i: (f'device{i}', names[i], 1)))
+    monkeypatch.setattr(portcheck, 'sys',
+                        types.SimpleNamespace(platform='win32'))
+
+
+def test_two_devices_with_one_name(fake_box, monkeypatch):
+    fake_box('COM3')
+    windows(monkeypatch, [('COM3', '1'), ('COM3', '2')], ['COM3'])
+    with pytest.raises(RadboudboxError, match='More than one device has the '
+                                              'port name COM3'):
+        RadboudboxDevice(port='COM3')
+
+
+@pytest.mark.parametrize('ports_of_drivers, message', [
+    (['COM1', 'COM5'], 'Windows shows the Radboud Buttonbox as COM3'),
+    (['COM3'], 'Could not open port COM3'),
+    (None, 'Could not open port COM3')])
+def test_port_that_only_has_a_name(fake_box, monkeypatch, ports_of_drivers,
+                                   message):
+    windows(monkeypatch, [('COM3', '1')], ports_of_drivers)
+    monkeypatch.setattr(portcheck, 'port_exists', lambda port: True)
+    with pytest.raises(RadboudboxError, match=message):
+        RadboudboxDevice(port='COM3')
 
 
 @pytest.mark.parametrize('kwargs, message', [

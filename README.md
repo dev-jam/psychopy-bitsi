@@ -137,6 +137,12 @@ The Trigger and Control components use `RadboudboxSender(device='radboudbox')`: 
 
 **Port settings.** As the OpenSesame plugin, the device checks the port settings that make the timing wrong, and stops the experiment with an error that says how to fix them (*Wrong port settings*: error; warning only logs it, for tests): the latency timer of the BITSI 2015 (1 ms; on Linux also the udev rule), on Windows the COM port number (COM1-COM9) and for the BITSI 2018 the FIFO buffers. On Linux, a warning when ModemManager may use the BITSI 2018. When the port settings can't be read (the registry on Windows, the latency timer of the BITSI 2015 on Linux), a warning lists the settings the port should have and where to check them; on Linux it gives the commands to set the latency timer. See the README of the OpenSesame plugin for the details.
 
+**COM port number (Windows).** Two devices can't have the same COM port number: that is an error. After changing a number in the Windows Device Manager, disconnect the box and connect it again, or restart the computer: until then the port may not exist under its new name, and the error says so.
+
+**Two boxes on one computer.** Set *Port* of each device: a BITSI 2018 restarts after each run and can then count as connected last, so an empty *Port* can take the other box. On Linux, a name in `/dev/serial/by-id/` always means the same box.
+
+**Windows.** Switch off what can run in between during an experiment, such as Windows Update.
+
 **Triggers.** Radboud Buttonbox Trigger works on all boxes, in both modes and with all firmware.
 
 
