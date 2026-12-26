@@ -33,6 +33,7 @@ __author__ = "Bob Rosbag"
 __license__ = "GPL-3.0-or-later"
 
 import collections
+import contextlib
 import os
 import queue
 import sys
@@ -341,12 +342,14 @@ class RadboudboxDevice(BaseDevice):
                 self._error = e
 
     def _raise_error(self):
+        # In this order: the thread sets the error before it ends
+        alive = self._thread.is_alive()
         error = self._error
         if error is not None:
-            self._error = None
+            # Kept: each later call gives the cause too
             raise RadboudboxError(f'Reading from the Radboud Buttonbox on '
                                   f'{self.port} failed: {error}') from error
-        if not self._thread.is_alive() and not self._stop_event.is_set():
+        if not alive and not self._stop_event.is_set():
             raise RadboudboxError(f'The reader thread of the Radboud '
                                   f'Buttonbox on {self.port} has stopped')
 
@@ -381,14 +384,25 @@ class RadboudboxDevice(BaseDevice):
 
     # --- sending ---
 
+    @contextlib.contextmanager
+    def _write_errors(self):
+        """Says that it is the box when a write fails (e.g. unplugged)."""
+        try:
+            yield
+        except OSError as e:
+            # Also serial.SerialException
+            raise RadboudboxError(f'Writing to the Radboud Buttonbox on '
+                                  f'{self.port} failed: {e}') from e
+
     def _write(self, characters):
         """Sends a command (extended mode): a list of characters (sent as
         ASCII) and values (0-255).
         """
         self._raise_error()
-        for character in characters:
-            self._box.send(ord(character) if isinstance(character, str)
-                           else character)
+        with self._write_errors():
+            for character in characters:
+                self._box.send(ord(character) if isinstance(character, str)
+                               else character)
 
     def sendMarker(self, value):
         """Sets the trigger output to value (0-255); it keeps the value
@@ -398,7 +412,8 @@ class RadboudboxDevice(BaseDevice):
         self._raise_error()
         # rusocsci sends 'M' and the value in extended mode, the value in
         # simple mode
-        self._box.sendMarker(val=value)
+        with self._write_errors():
+            self._box.sendMarker(val=value)
 
     def sendCommand(self, command, value=None):
         """Sends an extended mode command (see COMMANDS), with a value for

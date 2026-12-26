@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - changed: on Windows, two devices with the same COM port number are an error, and so is a box whose COM port number was changed while its port doesn't exist yet under the new number (disconnect and connect the box, or restart the computer); before, the second one only gave "Could not open port"
 - changed: the error for a port that can't be opened lists the serial ports of the computer
 - readme: COM port numbers, two boxes on one computer, services on Windows
+- fixed: when the box was lost during an experiment (e.g. unplugged), only the first error gave the cause and later ones "The reader thread of the Radboud Buttonbox has stopped"; now each one gives the cause. An error while sending a trigger or a command says that it is the Radboud Buttonbox, and its port
 
 ## [0.1.3] - 2026-12-05
 

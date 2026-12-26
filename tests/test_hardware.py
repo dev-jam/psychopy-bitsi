@@ -412,8 +412,29 @@ def test_reader_error_is_raised_in_main_thread(fake_box):
         raise OSError('device disconnected')
     buttons.parent._box._device.read = broken_read
     assert wait_for(lambda: not buttons.parent._thread.is_alive())
-    with pytest.raises(RadboudboxError, match='device disconnected'):
-        buttons.getResponses()
+    # Each call gives the cause, not only the first
+    for call in (buttons.getResponses, buttons.getResponses,
+                 lambda: buttons.sendMarker(0)):
+        with pytest.raises(RadboudboxError, match='device disconnected'):
+            call()
+
+
+@pytest.mark.parametrize('extended', [True, False])
+def test_write_error_names_the_box(fake_box, extended):
+    fake_box(PORT, id_string=ID_2014 if extended else ID_SIMPLE)
+    buttons = RadboudboxButtonGroup(port=PORT, extendedMode=extended)
+
+    def broken_write(data):
+        raise serial.SerialException('write failed: Input/output error')
+    buttons.parent._box._device.write = broken_write
+    calls = [lambda: buttons.sendMarker(1)]
+    if extended:
+        calls.append(lambda: buttons.sendCommand('Tone'))
+    for call in calls:
+        with pytest.raises(RadboudboxError, match=f'Writing to the Radboud '
+                                                  f'Buttonbox on {PORT} '
+                                                  f'failed: write failed'):
+            call()
 
 
 def test_available_devices_never_fail(monkeypatch):
