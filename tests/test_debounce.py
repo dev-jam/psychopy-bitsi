@@ -36,6 +36,9 @@ def changes(*characters, until=1000):
     ([('A', 0), ('B', 1), ('b', 90)], [('A', 0), ('B', 1), ('b', 90)]),
     ([('A', 0), ('a', 4), ('B', 6)], [('A', 0), ('a', 4), ('B', 6)]),
     ([('A', 0), ('a', 4), ('B', 6), ('A', 7)], [('A', 0), ('B', 6)]),
+    # Read together: the same time, in the order of arrival
+    ([('A', 0), ('a', 0), ('B', 0), ('b', 0), ('C', 0)],
+     [('A', 0), ('a', 0), ('B', 0), ('b', 0), ('C', 0)]),
     # The sound and voice key are no buttons
     ([('S', 0), ('V', 1), ('S', 2)], [('S', 0), ('V', 1), ('S', 2)])])
 def test_bounces_are_dropped(arrived, kept):
