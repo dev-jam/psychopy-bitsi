@@ -50,7 +50,7 @@ The OpenSesame plugin has a foreground item (radboudbox_collect_buttons_fg) and 
 
 | OpenSesame item | PsychoPy |
 |---|---|
-| radboudbox_init | a device in Device Manager (port, Bitsi extended mode, Wrong port settings) |
+| radboudbox_init | a device in Device Manager (port, Bitsi extended mode, Wrong port settings, Debounce time) |
 | radboudbox_collect_buttons_fg | Button Box component, *Force end of Routine* on, duration empty |
 | radboudbox_collect_buttons_bg_start/_wait/_stop | Button Box component with a start and stop time in the Routine of the stimuli; its duration is the timeout |
 | radboudbox_send_trigger (pulse mode) | Radboud Buttonbox Trigger (start value, stop value 0, duration = pulse time) |
@@ -60,6 +60,8 @@ The OpenSesame plugin has a foreground item (radboudbox_collect_buttons_fg) and 
 What stays in the background is the **reading**: the box sends no times, so a response is only as exact as the moment it is read. A Builder component asks for responses once per frame (16.7 ms at 60 Hz); timestamped then, a response would be up to a frame late. So `RadboudboxDevice` runs one reader thread per box for the whole experiment: it reads each character the moment it arrives and timestamps it then (`psychopy.core.getTime()`); the components get these timestamps, converted to their clock. The thread also keeps the answer of Analog In apart from the buttons, so Analog In works while buttons are collected.
 
 **Timing.** The frame rate decides when a component *sees* a response (e.g. when *Force end of Routine* ends the Routine: at the next frame), not the time that is logged: `[name].rt` and the times of the Sound Sensor are the moments the characters arrived, as in the OpenSesame plugin. One thing in Python can delay the reader thread: a thread that runs Python code (the frame loop) keeps Python's interpreter lock for up to its *switch interval*, 5 ms by default. While a box is open, the plugin sets the switch interval to 0.5 ms (`sys.setswitchinterval()`; restored when the last box is closed, logged at level info). Measured with a simulated box and a busy Python thread: the timestamp was median 5.2 ms (max 5.4 ms) late with 5 ms, median 0.7 ms (max 0.9 ms) with 0.5 ms; without load 0.1 ms (max 0.3 ms). Not yet measured with a real box: the USB latency of the box comes on top (BITSI 2015: latency timer 1 ms, checked by the device).
+
+**Bounces.** The contacts of a button can bounce: one press then gives several presses and releases within a few ms (on button E of one of our boxes 17 of 109 presses, within 6 ms). A bounce while pressing leaves the first press and its time right, but *Store* all then has an extra response, *Store* last a later time, and *Register on* release a release just after the press. A button can also bounce when it is released: a component that starts while the button is still down then gets a press that nobody made. *Debounce time* of the buttons in Device Manager (`debounceTime` in Coder; ms, default 10, 0 is off) drops a change of a button within this time of its previous change, together with the change that undoes it. The time of a press stays that of its first contact. A real press or release that is followed by nothing within this time is kept; the component gets it that much later, with its own time. The log (level exp) has a line for each bounce that was dropped.
 
 Responses that span several Routines (start in one, end in a later one) are kept by the device: a Button Box component with *Discard previous* off also gets the responses that came before it started and that no component took, with their own times (before its start: negative). In Coder, `getResponses()` can be called at any moment.
 
@@ -74,6 +76,7 @@ Responses that span several Routines (start in one, end in a later one) are kept
 
 - The Button Box component saves `[name].rt` from an attribute it never fills: the reaction times in the data file stay empty. Add a Code component after it, *End Routine*: `thisExp.addData('buttonBox.rt', buttonBox.rt)` (with the name of the component).
 - The Button Box component uses the first button device in Device Manager, whatever device is chosen. With only a Radboud Buttonbox device this doesn't matter; don't add a Keyboard Button Box device next to it.
+- The Button Box component with *Store* first replaces button A by a later press, because its number is 0 (seen in 2026.2.5; the other buttons are right). With *Force end of Routine* on, only a press in the same frame can do that. With it off, use *Store* all and take the first one.
 - The Sound Sensor component with *Store* first response keeps the last one.
 
 **Testing without a box:** PsychoPy's own *Keyboard Button Box* backend of the Button Box component uses keys as buttons (the dummy mode of the OpenSesame plugin). The Trigger and Control components need a box.
@@ -136,6 +139,12 @@ The Trigger and Control components use `RadboudboxSender(device='radboudbox')`: 
 **Mode.** The box stores its mode (simple or extended) itself. *Bitsi extended mode* of the device must match it: a box in the other mode sends wrong triggers. The device checks this with the ID string the box sends when it starts, and raises an error when the modes differ. When the ID string doesn't arrive in time, the mode can't be checked; there is a warning in the log.
 
 **Port settings.** As the OpenSesame plugin, the device checks the port settings that make the timing wrong, and stops the experiment with an error that says how to fix them (*Wrong port settings*: error; warning only logs it, for tests): the latency timer of the BITSI 2015 (1 ms; on Linux also the udev rule), on Windows the COM port number (COM1-COM9) and for the BITSI 2018 the FIFO buffers. On Linux, a warning when ModemManager may use the BITSI 2018. When the port settings can't be read (the registry on Windows, the latency timer of the BITSI 2015 on Linux), a warning lists the settings the port should have and where to check them; on Linux it gives the commands to set the latency timer. See the README of the OpenSesame plugin for the details.
+
+**COM port number (Windows).** Two devices can't have the same COM port number: that is an error. After changing a number in the Windows Device Manager, disconnect the box and connect it again, or restart the computer: until then the port may not exist under its new name, and the error says so.
+
+**Two boxes on one computer.** Set *Port* of each device: a BITSI 2018 restarts after each run and can then count as connected last, so an empty *Port* can take the other box. On Linux, a name in `/dev/serial/by-id/` always means the same box.
+
+**Windows.** Switch off what can run in between during an experiment, such as Windows Update.
 
 **Triggers.** Radboud Buttonbox Trigger works on all boxes, in both modes and with all firmware.
 

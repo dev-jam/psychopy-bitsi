@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-27
+
+- fixed: an experiment that opened a BITSI 2018 just after another one had closed it could stop with "Could not find the Radboud Buttonbox", "Could not open port" or "Could not access the Radboud Buttonbox": the box restarts 0.6 s after its port was closed, and is then gone for 0.4 s. The plugin now waits up to 2 s for the box, and opens it again when it goes away while it is opened
+- fixed: when the computer did something else just between the reads of the two clocks in `resetTimer()` (a Button Box or Sound Sensor component calls it when it starts), all times of that component were off by that time. The clocks are now read five times, and the shortest read counts
+- changed: on Windows, two devices with the same COM port number are an error, and so is a box whose COM port number was changed while its port doesn't exist yet under the new number (disconnect and connect the box, or restart the computer); before, the second one only gave "Could not open port"
+- changed: the error for a port that can't be opened lists the serial ports of the computer
+- readme: COM port numbers, two boxes on one computer, services on Windows
+- fixed: when the box was lost during an experiment (e.g. unplugged), only the first error gave the cause and later ones "The reader thread of the Radboud Buttonbox has stopped"; now each one gives the cause. An error while sending a trigger or a command says that it is the Radboud Buttonbox, and its port
+- readme: known PsychoPy issue: the Button Box component with Store first replaces button A (0) by a later press
+- added: *Debounce time* of the buttons in Device Manager (`debounceTime` in Coder): drops the bounces of a button within this time (ms). The default is 10, also for devices that were made with an earlier version; 0 is off, as before
+- fixed: an experiment that opened a BITSI 2018 at the moment that it was just back after its restart could still stop with "Could not open port": the plugin now tries again for up to 2 s
+- readme: a button also bounces when it is released
+
 ## [0.1.3] - 2026-12-05
 
 - readme: tested with a BITSI 2018 sound key in the Builder GUI on Debian trixie (the demo hung after the first beep on one of two computers); not confirmed on Windows; PsychoPy Studio only installs plugins from PsychoPy's plugin index
@@ -34,7 +47,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - changelog: links to the versions
 - `tools/build_demo.py` builds the demo experiment
 
-[Unreleased]: https://github.com/dev-jam/psychopy-radboudbox/compare/0.1.3...HEAD
+[Unreleased]: https://github.com/dev-jam/psychopy-radboudbox/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/dev-jam/psychopy-radboudbox/compare/0.1.3...0.2.0
 [0.1.3]: https://github.com/dev-jam/psychopy-radboudbox/compare/0.1.2...0.1.3
 [0.1.2]: https://github.com/dev-jam/psychopy-radboudbox/compare/0.1.1...0.1.2
 [0.1.1]: https://github.com/dev-jam/psychopy-radboudbox/compare/0.1.0...0.1.1

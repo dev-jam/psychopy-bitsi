@@ -33,6 +33,7 @@ __author__ = "Bob Rosbag"
 __license__ = "GPL-3.0-or-later"
 
 import collections
+import contextlib
 import os
 import queue
 import sys
@@ -47,10 +48,10 @@ from psychopy.hardware.soundsensor import (BaseSoundSensorGroup,
                                            SoundSensorResponse)
 
 from . import portcheck
+from .debounce import (BUTTONS, DEBOUNCE_TIME_DEFAULT, DEBOUNCE_TIME_MAX,
+                       Debouncer, is_debounce_time)
 from .portcheck import RadboudboxError
 
-# Buttons: upper case is a press, lower case its release
-BUTTONS = 'ABCDEFGH'
 # The box sends S or V once after a Detect Sound or Detect Voice command
 SENSOR_CODES = {'sound': 'S', 'voice': 'V'}
 # The box answers Analog In with digits (2018 firmware: and a line end)
@@ -61,6 +62,22 @@ ANALOG_IN_QUIET = 0.02  # (s) without a new digit: the answer is complete
 # The reader thread waits this long (s) per read, so close() ends it within
 # this time. A character that arrives ends the read at once.
 READ_TIMEOUT = 0.05
+
+# (s) a BITSI 2018 restarts 0.6 s after its port was closed, e.g. by the
+# previous run, and is then gone for 0.4 s (measured)
+GONE_TIMEOUT = 2
+GONE_INTERVAL = 0.05
+# When the box goes away just while it is opened
+OPEN_ATTEMPTS = 3
+# (s) between attempts to open a port that is there, but can't be opened
+OPEN_INTERVAL = 0.2
+
+# (s) extra for a bounce that the reader thread has timestamped, but not
+# passed on yet
+BOUNCE_MARGIN = 0.002
+
+# How often the two clocks are read to find their difference
+CLOCK_READS = 5
 
 # Python lets a thread that runs Python code (e.g. the frame loop) keep the
 # GIL for sys.getswitchinterval(), 5 ms by default: the reader thread then
@@ -130,6 +147,10 @@ def _same_port(a, b):
     return os.path.realpath(a) == os.path.realpath(b)
 
 
+class _NotOpened(Exception):
+    """The port is there, but could not be opened."""
+
+
 class RadboudboxDevice(BaseDevice):
     """The Radboud Buttonbox on one port. Usually made by
     RadboudboxButtonGroup or RadboudboxSoundSensorGroup; in Coder it can be
@@ -190,15 +211,57 @@ class RadboudboxDevice(BaseDevice):
 
     # --- opening ---
 
+    @staticmethod
+    def _wait_for_port(port, device_id, serial_list):
+        """Returns the port of the box, which can be restarting now."""
+        end = time.monotonic() + GONE_TIMEOUT
+        while True:
+            last = time.monotonic() > end
+            if port:
+                # Still gone after this: opening it says so
+                if last or portcheck.port_exists(port):
+                    return port
+            else:
+                try:
+                    return portcheck.find_port(serial_list(), device_id)
+                except RadboudboxError:
+                    if last:
+                        raise
+            time.sleep(GONE_INTERVAL)
+
     def _open(self, port, device_id, wrong_port_settings):
+        attempts = 0
+        end = None
+        while True:
+            try:
+                return self._open_port(port, device_id,
+                                       wrong_port_settings)
+            except ConnectionError as e:
+                attempts += 1
+                if attempts == OPEN_ATTEMPTS:
+                    raise RadboudboxError(str(e)) from e
+                logging.debug(f'Opening the box again: {e}')
+            except _NotOpened as e:
+                # A box that is just back after its restart can't be opened
+                # yet for a moment
+                if end is None:
+                    end = time.monotonic() + GONE_TIMEOUT
+                elif time.monotonic() > end:
+                    raise RadboudboxError(str(e)) from e
+                time.sleep(OPEN_INTERVAL)
+
+    def _open_port(self, port, device_id, wrong_port_settings):
+        """Opens the box and checks it. Raises a ConnectionError when the box
+        goes away meanwhile, and _NotOpened when it can't be opened.
+        """
         try:
             from rusocsci import buttonbox, extended, utils
         except ImportError as e:
             raise RadboudboxError('The RuSocSci package could not be '
                                   'imported. Please install it: pip install '
                                   'rusocsci') from e
-        if not port:
-            port = portcheck.find_port(utils.serialList(), device_id)
+        port = self._wait_for_port(port, device_id, utils.serialList)
+        portcheck.check_port_name(port)
         # rusocsci reads the ID string of the box, but doesn't keep it
         id_strings = []
         open_port = utils.open
@@ -214,14 +277,18 @@ class RadboudboxDevice(BaseDevice):
             else:
                 box = buttonbox.Buttonbox(port=port)
         except Exception as e:
-            raise RadboudboxError(f'Could not access the Radboud Buttonbox '
+            raise ConnectionError(f'Could not access the Radboud Buttonbox '
                                   f'on port {port}: {e}') from e
         finally:
             utils.open = open_port
         # rusocsci logs the reason and doesn't raise an exception
         if box._device is None:
-            raise RadboudboxError(f'Could not open port {port} of the Radboud '
-                                  f'Buttonbox, see the log for the reason')
+            if portcheck.is_inactive_port(port):
+                raise _NotOpened(portcheck.PORT_NOT_ACTIVE.format(port=port))
+            raise _NotOpened(f'Could not open port {port} of the Radboud '
+                             f'Buttonbox, see the log for the reason. Serial '
+                             f'ports of this computer: '
+                             f'{portcheck.serial_ports()}')
         self.idString = id_strings[0] if id_strings else None
         check = portcheck.PortCheck(wrong_port_settings)
         try:
@@ -294,12 +361,14 @@ class RadboudboxDevice(BaseDevice):
                 self._error = e
 
     def _raise_error(self):
+        # In this order: the thread sets the error before it ends
+        alive = self._thread.is_alive()
         error = self._error
         if error is not None:
-            self._error = None
+            # Kept: each later call gives the cause too
             raise RadboudboxError(f'Reading from the Radboud Buttonbox on '
                                   f'{self.port} failed: {error}') from error
-        if not self._thread.is_alive() and not self._stop_event.is_set():
+        if not alive and not self._stop_event.is_set():
             raise RadboudboxError(f'The reader thread of the Radboud '
                                   f'Buttonbox on {self.port} has stopped')
 
@@ -309,24 +378,31 @@ class RadboudboxDevice(BaseDevice):
         dropped.
         """
         self._raise_error()
-        with self._lock:
-            characters = list(self._characters)
-            self._characters.clear()
-        for character, t in characters:
+        now = self.getTime()
+        for character, t in self._take_characters():
             taken = False
             for node in self.nodes:
                 if node.takes(character):
-                    node.receiveMessage(node.parseMessage((character, t)))
+                    node.receiveCharacter(character, t)
                     taken = True
             if not taken:
                 logging.debug(f'Radboud Buttonbox: {character!r} at {t} '
                               f'dropped, no device takes it')
+        for node in self.nodes:
+            node.receiveCertain(now)
+
+    def _take_characters(self):
+        with self._lock:
+            characters = list(self._characters)
+            self._characters.clear()
+        return characters
 
     def clearEvents(self):
         """Drops the characters that arrived but were not dispatched."""
         self._raise_error()
-        with self._lock:
-            self._characters.clear()
+        characters = self._take_characters()
+        for node in self.nodes:
+            node.discardCharacters(characters)
 
     def getTime(self):
         """The clock of the timestamps (core.getTime())."""
@@ -334,14 +410,25 @@ class RadboudboxDevice(BaseDevice):
 
     # --- sending ---
 
+    @contextlib.contextmanager
+    def _write_errors(self):
+        """Says that it is the box when a write fails (e.g. unplugged)."""
+        try:
+            yield
+        except OSError as e:
+            # Also serial.SerialException
+            raise RadboudboxError(f'Writing to the Radboud Buttonbox on '
+                                  f'{self.port} failed: {e}') from e
+
     def _write(self, characters):
         """Sends a command (extended mode): a list of characters (sent as
         ASCII) and values (0-255).
         """
         self._raise_error()
-        for character in characters:
-            self._box.send(ord(character) if isinstance(character, str)
-                           else character)
+        with self._write_errors():
+            for character in characters:
+                self._box.send(ord(character) if isinstance(character, str)
+                               else character)
 
     def sendMarker(self, value):
         """Sets the trigger output to value (0-255); it keeps the value
@@ -351,7 +438,8 @@ class RadboudboxDevice(BaseDevice):
         self._raise_error()
         # rusocsci sends 'M' and the value in extended mode, the value in
         # simple mode
-        self._box.sendMarker(val=value)
+        with self._write_errors():
+            self._box.sendMarker(val=value)
 
     def sendCommand(self, command, value=None):
         """Sends an extended mode command (see COMMANDS), with a value for
@@ -534,10 +622,28 @@ class _RadboudboxNode:
 
     def resetTimer(self, clock=logging.defaultClock):
         """Gives the times of the responses on this clock."""
-        self._timeAdjust = clock.getTime() - self.parent.getTime()
+        # The shortest of some reads: the computer can do something else
+        # between the reads of the two clocks, and all times would be off
+        reads = []
+        for _ in range(CLOCK_READS):
+            before = self.parent.getTime()
+            t = clock.getTime()
+            after = self.parent.getTime()
+            reads.append((after - before, t - (before + after) / 2))
+        self._timeAdjust = min(reads)[1]
 
     def dispatchMessages(self):
         self.parent.dispatchMessages()
+
+    def receiveCharacter(self, character, t):
+        """A character that this node takes, from the box."""
+        self.receiveMessage(self.parseMessage((character, t)))
+
+    def receiveCertain(self, now):
+        """After the characters that arrived until now."""
+
+    def discardCharacters(self, characters):
+        """Characters that were dropped before the node got them."""
 
     def sendMarker(self, value):
         """See RadboudboxDevice.sendMarker()."""
@@ -570,14 +676,25 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
         See RadboudboxDevice.
     channels : int
         Number of buttons (1-8).
+    debounceTime : int or float
+        ms: drops a change of a button within this time of its previous
+        change, together with the change that undoes it (the contacts of a
+        button can bounce). Default 10, 0: off.
     """
 
     def __init__(self, port='', extendedMode=True, wrongPortSettings='error',
-                 channels=len(BUTTONS)):
+                 channels=len(BUTTONS), debounceTime=DEBOUNCE_TIME_DEFAULT):
         if not isinstance(channels, int) or isinstance(channels, bool) \
                 or not 1 <= channels <= len(BUTTONS):
             raise RadboudboxError(f'channels should be the number of buttons, '
                                   f'1 to {len(BUTTONS)}, not {channels!r}')
+        if not is_debounce_time(debounceTime):
+            raise RadboudboxError(f'debounceTime should be a number from 0 '
+                                  f'(off) to {DEBOUNCE_TIME_MAX} ms, not '
+                                  f'{debounceTime!r}')
+        self.debounceTime = debounceTime
+        self._debouncer = Debouncer(debounceTime / 1000) if debounceTime \
+            else None
         BaseButtonGroup.__init__(self, channels=channels)
         self._attach(port, extendedMode, wrongPortSettings)
 
@@ -589,6 +706,36 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
         return ButtonResponse(t=t + self._timeAdjust,
                               value=character.isupper(),
                               channel=BUTTONS.index(character.upper()))
+
+    def receiveCharacter(self, character, t):
+        if self._debouncer is None:
+            super().receiveCharacter(character, t)
+        elif self._debouncer.add(character, t):
+            logging.exp(f'Radboud Buttonbox: dropped a bounce of button '
+                        f'{character.upper()}')
+
+    def receiveCertain(self, now):
+        if self._debouncer is None:
+            return
+        for message in self._debouncer.take(now - BOUNCE_MARGIN):
+            self.receiveMessage(self.parseMessage(message))
+
+    def discardCharacters(self, characters):
+        if self._debouncer is None:
+            return
+        for character, t in characters:
+            if self.takes(character):
+                self._debouncer.add(character, t)
+        self._debouncer.discard()
+
+    def clearResponses(self):
+        """Drops the earlier responses, not what recognises their
+        bounces.
+        """
+        cleared = BaseButtonGroup.clearResponses(self)
+        if self._debouncer is not None:
+            self._debouncer.discard()
+        return cleared
 
     def _same_profile(self, profile):
         return 'port' in profile and self.parent.isSameDevice(profile) \
