@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 
 - fixed: an experiment that opened a BITSI 2018 just after another one had closed it could stop with "Could not find the Radboud Buttonbox", "Could not open port" or "Could not access the Radboud Buttonbox": the box restarts 0.6 s after its port was closed, and is then gone for 0.4 s. The plugin now waits up to 2 s for the box, and opens it again when it goes away while it is opened
+- fixed: when the computer did something else just between the reads of the two clocks in `resetTimer()` (a Button Box or Sound Sensor component calls it when it starts), all times of that component were off by that time. The clocks are now read five times, and the shortest read counts
 
 ## [0.1.3] - 2026-12-05
 

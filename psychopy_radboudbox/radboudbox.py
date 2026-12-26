@@ -69,6 +69,9 @@ GONE_INTERVAL = 0.05
 # When the box goes away just while it is opened
 OPEN_ATTEMPTS = 3
 
+# How often the two clocks are read to find their difference
+CLOCK_READS = 5
+
 # Python lets a thread that runs Python code (e.g. the frame loop) keep the
 # GIL for sys.getswitchinterval(), 5 ms by default: the reader thread then
 # timestamps up to 5 ms late (measured: median 5.2 ms). While a box is open
@@ -572,7 +575,15 @@ class _RadboudboxNode:
 
     def resetTimer(self, clock=logging.defaultClock):
         """Gives the times of the responses on this clock."""
-        self._timeAdjust = clock.getTime() - self.parent.getTime()
+        # The shortest of some reads: the computer can do something else
+        # between the reads of the two clocks, and all times would be off
+        reads = []
+        for _ in range(CLOCK_READS):
+            before = self.parent.getTime()
+            t = clock.getTime()
+            after = self.parent.getTime()
+            reads.append((after - before, t - (before + after) / 2))
+        self._timeAdjust = min(reads)[1]
 
     def dispatchMessages(self):
         self.parent.dispatchMessages()

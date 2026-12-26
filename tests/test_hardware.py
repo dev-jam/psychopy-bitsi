@@ -161,6 +161,26 @@ def test_buttons_timestamped_on_arrival(fake_box):
     assert clock.getTime() - responses[0].t > 0.08
 
 
+def test_reset_timer_when_interrupted(fake_box):
+    """The computer does something else between the reads of the clocks."""
+    fake_box(PORT)
+    buttons = RadboudboxButtonGroup(port=PORT)
+    clock = core.Clock()
+    exact = clock.getTime() - core.getTime()
+
+    class Interrupted:
+        reads = 0
+
+        def getTime(self):
+            t = clock.getTime()
+            self.reads += 1
+            if self.reads != 3:
+                time.sleep(0.02)
+            return t
+    buttons.resetTimer(Interrupted())
+    assert abs(buttons._timeAdjust - exact) < 0.005
+
+
 def test_response_before_reset_timer_is_negative(fake_box):
     # A component that starts later, without discarding earlier responses
     box = fake_box(PORT)
