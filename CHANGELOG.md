@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - fixed: when the box was lost during an experiment (e.g. unplugged), only the first error gave the cause and later ones "The reader thread of the Radboud Buttonbox has stopped"; now each one gives the cause. An error while sending a trigger or a command says that it is the Radboud Buttonbox, and its port
 - readme: known PsychoPy issue: the Button Box component with Store first replaces button A (0) by a later press
 - added: *Debounce time* of the buttons in Device Manager (`debounceTime` in Coder): drops the bounces of a button within this time (ms). The default is 0, off, as before; 10 is a good value
+- fixed: an experiment that opened a BITSI 2018 at the moment that it was just back after its restart could still stop with "Could not open port": the plugin now tries again for up to 2 s
 
 ## [0.1.3] - 2026-12-05
 

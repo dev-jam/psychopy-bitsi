@@ -90,6 +90,28 @@ def test_box_goes_away_while_it_is_opened(fake_box, monkeypatch):
     device.close()
 
 
+@pytest.mark.parametrize('seconds, opens', [(0.5, True), (60, False)])
+def test_port_that_cannot_be_opened_yet(fake_box, monkeypatch, seconds, opens):
+    """Just after the box is back its port is there, but opening it fails."""
+    fake_box(PORT)
+    init = FakeSerial.__init__
+    end = time.monotonic() + seconds
+
+    def not_yet(self, port, *args, **kwargs):
+        if time.monotonic() < end:
+            raise serial.SerialException(f'could not open port {port}: '
+                                         f'Permission denied')
+        init(self, port, *args, **kwargs)
+    monkeypatch.setattr(FakeSerial, '__init__', not_yet)
+    start = time.monotonic()
+    if opens:
+        assert RadboudboxDevice(port=PORT).idString
+        return
+    with pytest.raises(RadboudboxError, match='Could not open port'):
+        RadboudboxDevice(port=PORT)
+    assert time.monotonic() - start < 4
+
+
 def test_box_keeps_going_away(fake_box, monkeypatch):
     fake_box(PORT)
 

@@ -69,6 +69,8 @@ GONE_TIMEOUT = 2
 GONE_INTERVAL = 0.05
 # When the box goes away just while it is opened
 OPEN_ATTEMPTS = 3
+# (s) between attempts to open a port that is there, but can't be opened
+OPEN_INTERVAL = 0.2
 
 # (s) extra for a bounce that the reader thread has timestamped, but not
 # passed on yet
@@ -143,6 +145,10 @@ def _same_port(a, b):
     if sys.platform == 'win32':
         return a.upper() == b.upper()
     return os.path.realpath(a) == os.path.realpath(b)
+
+
+class _NotOpened(Exception):
+    """The port is there, but could not be opened."""
 
 
 class RadboudboxDevice(BaseDevice):
@@ -224,19 +230,29 @@ class RadboudboxDevice(BaseDevice):
             time.sleep(GONE_INTERVAL)
 
     def _open(self, port, device_id, wrong_port_settings):
-        for _ in range(OPEN_ATTEMPTS - 1):
+        attempts = 0
+        end = None
+        while True:
             try:
-                return self._open_port(port, device_id, wrong_port_settings)
+                return self._open_port(port, device_id,
+                                       wrong_port_settings)
             except ConnectionError as e:
+                attempts += 1
+                if attempts == OPEN_ATTEMPTS:
+                    raise RadboudboxError(str(e)) from e
                 logging.debug(f'Opening the box again: {e}')
-        try:
-            return self._open_port(port, device_id, wrong_port_settings)
-        except ConnectionError as e:
-            raise RadboudboxError(str(e)) from e
+            except _NotOpened as e:
+                # A box that is just back after its restart can't be opened
+                # yet for a moment
+                if end is None:
+                    end = time.monotonic() + GONE_TIMEOUT
+                elif time.monotonic() > end:
+                    raise RadboudboxError(str(e)) from e
+                time.sleep(OPEN_INTERVAL)
 
     def _open_port(self, port, device_id, wrong_port_settings):
         """Opens the box and checks it. Raises a ConnectionError when the box
-        goes away meanwhile.
+        goes away meanwhile, and _NotOpened when it can't be opened.
         """
         try:
             from rusocsci import buttonbox, extended, utils
@@ -268,12 +284,11 @@ class RadboudboxDevice(BaseDevice):
         # rusocsci logs the reason and doesn't raise an exception
         if box._device is None:
             if portcheck.is_inactive_port(port):
-                raise RadboudboxError(
-                    portcheck.PORT_NOT_ACTIVE.format(port=port))
-            raise RadboudboxError(f'Could not open port {port} of the Radboud '
-                                  f'Buttonbox, see the log for the reason. '
-                                  f'Serial ports of this computer: '
-                                  f'{portcheck.serial_ports()}')
+                raise _NotOpened(portcheck.PORT_NOT_ACTIVE.format(port=port))
+            raise _NotOpened(f'Could not open port {port} of the Radboud '
+                             f'Buttonbox, see the log for the reason. Serial '
+                             f'ports of this computer: '
+                             f'{portcheck.serial_ports()}')
         self.idString = id_strings[0] if id_strings else None
         check = portcheck.PortCheck(wrong_port_settings)
         try:
