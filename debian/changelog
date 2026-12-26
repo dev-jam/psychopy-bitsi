@@ -1,3 +1,9 @@
+psychopy-radboudbox (0.2.0-1) trixie; urgency=medium
+
+  * New upstream release.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 27 Dec 2026 00:35:04 +0100
+
 psychopy-radboudbox (0.1.3-1) trixie; urgency=medium
 
   * New upstream release.
