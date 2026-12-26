@@ -88,7 +88,13 @@ class RadboudboxButtonBoxBackend(DeviceBackend):
     plugin = 'psychopy-radboudbox'
 
     def getParams(self):
-        return _device_params(self.profile or {})
+        params, order = _device_params(self.profile or {})
+        params['radboudboxDebounceTime'] = Param(
+            0, valType='num', inputType='single', categ='Basic',
+            label=_translate('Debounce time (ms)'),
+            hint=_translate('Drops bounces of the buttons within this time, '
+                            '0: off'))
+        return params, order + ['radboudboxDebounceTime']
 
     def writeDeviceCode(self, buff):
         inits = getInitVals(self.params)
@@ -98,6 +104,7 @@ class RadboudboxButtonBoxBackend(DeviceBackend):
             f"    deviceClass='{self.deviceClass}',\n"
             "    deviceName=%(name)s,\n"
             + DEVICE_CODE +
+            "    debounceTime=%(radboudboxDebounceTime)s,\n"
             ")\n"
         )
         buff.writeIndentedLines(code % inits)

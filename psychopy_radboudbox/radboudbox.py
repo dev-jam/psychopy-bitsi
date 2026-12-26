@@ -48,10 +48,10 @@ from psychopy.hardware.soundsensor import (BaseSoundSensorGroup,
                                            SoundSensorResponse)
 
 from . import portcheck
+from .debounce import (BUTTONS, DEBOUNCE_TIME_MAX, Debouncer,
+                       is_debounce_time)
 from .portcheck import RadboudboxError
 
-# Buttons: upper case is a press, lower case its release
-BUTTONS = 'ABCDEFGH'
 # The box sends S or V once after a Detect Sound or Detect Voice command
 SENSOR_CODES = {'sound': 'S', 'voice': 'V'}
 # The box answers Analog In with digits (2018 firmware: and a line end)
@@ -69,6 +69,10 @@ GONE_TIMEOUT = 2
 GONE_INTERVAL = 0.05
 # When the box goes away just while it is opened
 OPEN_ATTEMPTS = 3
+
+# (s) extra for a bounce that the reader thread has timestamped, but not
+# passed on yet
+BOUNCE_MARGIN = 0.002
 
 # How often the two clocks are read to find their difference
 CLOCK_READS = 5
@@ -359,24 +363,31 @@ class RadboudboxDevice(BaseDevice):
         dropped.
         """
         self._raise_error()
-        with self._lock:
-            characters = list(self._characters)
-            self._characters.clear()
-        for character, t in characters:
+        now = self.getTime()
+        for character, t in self._take_characters():
             taken = False
             for node in self.nodes:
                 if node.takes(character):
-                    node.receiveMessage(node.parseMessage((character, t)))
+                    node.receiveCharacter(character, t)
                     taken = True
             if not taken:
                 logging.debug(f'Radboud Buttonbox: {character!r} at {t} '
                               f'dropped, no device takes it')
+        for node in self.nodes:
+            node.receiveCertain(now)
+
+    def _take_characters(self):
+        with self._lock:
+            characters = list(self._characters)
+            self._characters.clear()
+        return characters
 
     def clearEvents(self):
         """Drops the characters that arrived but were not dispatched."""
         self._raise_error()
-        with self._lock:
-            self._characters.clear()
+        characters = self._take_characters()
+        for node in self.nodes:
+            node.discardCharacters(characters)
 
     def getTime(self):
         """The clock of the timestamps (core.getTime())."""
@@ -609,6 +620,16 @@ class _RadboudboxNode:
     def dispatchMessages(self):
         self.parent.dispatchMessages()
 
+    def receiveCharacter(self, character, t):
+        """A character that this node takes, from the box."""
+        self.receiveMessage(self.parseMessage((character, t)))
+
+    def receiveCertain(self, now):
+        """After the characters that arrived until now."""
+
+    def discardCharacters(self, characters):
+        """Characters that were dropped before the node got them."""
+
     def sendMarker(self, value):
         """See RadboudboxDevice.sendMarker()."""
         return self.parent.sendMarker(value)
@@ -640,14 +661,25 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
         See RadboudboxDevice.
     channels : int
         Number of buttons (1-8).
+    debounceTime : int or float
+        ms: drops a change of a button within this time of its previous
+        change, together with the change that undoes it (the contacts of a
+        button can bounce). 0 (default): off.
     """
 
     def __init__(self, port='', extendedMode=True, wrongPortSettings='error',
-                 channels=len(BUTTONS)):
+                 channels=len(BUTTONS), debounceTime=0):
         if not isinstance(channels, int) or isinstance(channels, bool) \
                 or not 1 <= channels <= len(BUTTONS):
             raise RadboudboxError(f'channels should be the number of buttons, '
                                   f'1 to {len(BUTTONS)}, not {channels!r}')
+        if not is_debounce_time(debounceTime):
+            raise RadboudboxError(f'debounceTime should be a number from 0 '
+                                  f'(off) to {DEBOUNCE_TIME_MAX} ms, not '
+                                  f'{debounceTime!r}')
+        self.debounceTime = debounceTime
+        self._debouncer = Debouncer(debounceTime / 1000) if debounceTime \
+            else None
         BaseButtonGroup.__init__(self, channels=channels)
         self._attach(port, extendedMode, wrongPortSettings)
 
@@ -659,6 +691,36 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
         return ButtonResponse(t=t + self._timeAdjust,
                               value=character.isupper(),
                               channel=BUTTONS.index(character.upper()))
+
+    def receiveCharacter(self, character, t):
+        if self._debouncer is None:
+            super().receiveCharacter(character, t)
+        elif self._debouncer.add(character, t):
+            logging.exp(f'Radboud Buttonbox: dropped a bounce of button '
+                        f'{character.upper()}')
+
+    def receiveCertain(self, now):
+        if self._debouncer is None:
+            return
+        for message in self._debouncer.take(now - BOUNCE_MARGIN):
+            self.receiveMessage(self.parseMessage(message))
+
+    def discardCharacters(self, characters):
+        if self._debouncer is None:
+            return
+        for character, t in characters:
+            if self.takes(character):
+                self._debouncer.add(character, t)
+        self._debouncer.discard()
+
+    def clearResponses(self):
+        """Drops the earlier responses, not what recognises their
+        bounces.
+        """
+        cleared = BaseButtonGroup.clearResponses(self)
+        if self._debouncer is not None:
+            self._debouncer.discard()
+        return cleared
 
     def _same_profile(self, profile):
         return 'port' in profile and self.parent.isSameDevice(profile) \

@@ -213,6 +213,85 @@ def test_buttons_timestamped_on_arrival(fake_box):
     assert clock.getTime() - responses[0].t > 0.08
 
 
+def press_with_bounce(box, bounce='aA'):
+    """The first contact, and a bounce of 3 ms."""
+    box.press('A')
+    for character in bounce:
+        time.sleep(0.003)
+        box.press(character)
+
+
+def test_bounces_stay_by_default(fake_box):
+    box = fake_box(PORT)
+    buttons = RadboudboxButtonGroup(port=PORT)
+    press_with_bounce(box)
+    time.sleep(0.05)
+    assert [r.value for r in buttons.getResponses()] == [True, False, True]
+
+
+def test_debounce_time_drops_bounces(fake_box):
+    box = fake_box(PORT)
+    # Much more than the sleeps of a busy computer
+    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=100)
+    clock = core.Clock()
+    buttons.resetTimer(clock)
+    t_press = clock.getTime()
+    press_with_bounce(box)
+    # Every frame, as a component
+    responses = []
+    end = time.monotonic() + 0.2
+    while time.monotonic() < end:
+        responses += buttons.getResponses()
+        time.sleep(0.001)
+    assert [(r.channel, r.value) for r in responses] == [(0, True)]
+    assert abs(responses[0].t - t_press) < 0.02
+    assert buttons.getState(0) is True
+    # The release that comes later
+    box.press('a')
+    time.sleep(0.05)
+    assert [r.value for r in buttons.getResponses()] == [False]
+
+
+def test_real_release_soon_after_the_press(fake_box):
+    box = fake_box(PORT)
+    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=100)
+    clock = core.Clock()
+    buttons.resetTimer(clock)
+    box.press('A')
+    time.sleep(0.02)
+    t_release = clock.getTime()
+    box.press('a')
+    time.sleep(0.02)
+    assert [r.value for r in buttons.getResponses()] == [True]
+    assert wait_for(lambda: buttons.getState(0) is False)
+    released, = buttons.getResponses()
+    assert abs(released.t - t_release) < 0.02
+
+
+@pytest.mark.parametrize('clear', [
+    lambda buttons: buttons.clearResponses(),
+    lambda buttons: buttons.parent.clearEvents()])
+def test_bounce_after_the_responses_were_cleared(fake_box, clear):
+    """The next component starts between a press and its bounce."""
+    box = fake_box(PORT)
+    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=100)
+    box.press('A')
+    time.sleep(0.01)
+    clear(buttons)
+    box.press('a')
+    time.sleep(0.01)
+    box.press('A')
+    time.sleep(0.15)
+    assert buttons.getResponses() == []
+
+
+@pytest.mark.parametrize('value', [-1, 101, '10', None, True])
+def test_wrong_debounce_time(fake_box, value):
+    fake_box(PORT)
+    with pytest.raises(RadboudboxError, match='debounceTime should be'):
+        RadboudboxButtonGroup(port=PORT, debounceTime=value)
+
+
 def test_reset_timer_when_interrupted(fake_box):
     """The computer does something else between the reads of the clocks."""
     fake_box(PORT)
