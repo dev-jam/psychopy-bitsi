@@ -17,16 +17,16 @@ from pathlib import Path
 import pytest
 from psychopy import experiment, plugins, prefs
 
-from psychopy_radboudbox.components import RadboudboxSoundSensorBackend
+from psychopy_bitsi.components import BitsiSoundSensorBackend
 
 HERE = Path(__file__).parent
 DEMO = HERE.parent / 'demo'
-PSYEXP = 'radboudbox_latency_audio_tester.psyexp'
+PSYEXP = 'bitsi_latency_audio_tester.psyexp'
 LATENCY = 0.008  # (s) from the start of the beep to the S of the box
 PTB_DELAY = 0.002  # (s) from the flip (sync) or play() to the beep's start
 
 plugins.scanPlugins()
-assert plugins.loadPlugin('psychopy-radboudbox')
+assert plugins.loadPlugin('psychopy-bitsi')
 
 RUNNER = '''
 import sys, threading, time
@@ -173,18 +173,18 @@ def run_demo(tmp_path, monkeypatch, device=True, hamming=None, sync=True):
     shutil.copytree(DEMO, work)
     devices = dict(prefs.devices)
     if device:
-        backend = RadboudboxSoundSensorBackend({'deviceName': None})
+        backend = BitsiSoundSensorBackend({'deviceName': None})
         backend.name = 'soundkey'
-        backend.params['radboudboxPort'].val = '/dev/fakebox0'
+        backend.params['bitsiPort'].val = '/dev/fakebox0'
         # The demo calibrates itself, after a key press
-        backend.params['radboudboxCalibrate'].val = False
+        backend.params['bitsiCalibrate'].val = False
         devices['soundkey'] = backend
     monkeypatch.setattr(prefs, '_devices', devices, raising=False)
     exp = experiment.Experiment()
     exp.loadFromXML(str(work / PSYEXP))
     beep = [c for c in exp.routines['trial'] if c.name == 'beep'][0]
     beep.params['syncScreenRefresh'].val = sync
-    script = work / 'radboudbox_latency_audio_tester.py'
+    script = work / 'bitsi_latency_audio_tester.py'
     script.write_text(exp.writeScript(str(work / PSYEXP)))
     runner = work / 'runner.py'
     runner.write_text(RUNNER.format(tests=str(HERE), script=str(script),
@@ -209,7 +209,7 @@ def test_demo_latency_tester(tmp_path, monkeypatch):
     assert result.returncode == 0, result.stdout + result.stderr
     # The end screen shows the summary, not the text "$summary_text"
     # (Builder reads a text as code only when it starts with $)
-    script = (work / 'radboudbox_latency_audio_tester.py').read_text()
+    script = (work / 'bitsi_latency_audio_tester.py').read_text()
     assert 'doneText.setText(summary_text)' in script
     written = result.stdout.split('WRITTEN ')[-1].split('\n')[0].strip()
     # Calibrate Sound once, then Detect Sound before each of the 180 beeps
@@ -254,7 +254,7 @@ def test_demo_latency_tester(tmp_path, monkeypatch):
     # extraInfo (participant, ..., the box, hamming): PsychoPy 2027.1 (dev,
     # at 6fdd52c) writes none of its columns to the data file
     if 'participant' in last:
-        assert last['radboudbox_id_string'] == \
+        assert last['bitsi_id_string'] == \
             'BITSI_extend mode, Ready! w:2018'
         assert last['hamming'] == 'yes'
     print(f'from the flip: median {statistics.median(latencies):.2f} ms, '

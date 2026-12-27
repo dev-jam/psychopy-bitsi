@@ -1,5 +1,5 @@
 # Code component of the demo (tools/build_demo.py puts it in the .psyexp)
-# Audio latency tester with the Radboud Buttonbox, the PsychoPy version of
+# Audio latency tester with the BITSI, the PsychoPy version of
 # OpenSesame_-_latency_audio_tester_-_default_sampler_-_v12.4.osexp: the
 # sound key of the box detects each beep (2000 Hz, 100 ms) and sends S.
 #
@@ -29,16 +29,16 @@ thisExp.extraInfo['os_build'] = platform.version()
 # The sound key of the box: a device of Device Manager, set up on each
 # computer (it is not stored in the experiment)
 soundkey = deviceManager.getDevice('soundkey')
-if type(soundkey).__name__ != 'RadboudboxSoundSensorGroup':
+if type(soundkey).__name__ != 'BitsiSoundSensorGroup':
     raise RuntimeError(
         "This demo needs a device 'soundkey' in Device Manager (Builder: "
-        "Tools > Device Manager): add a device 'Radboud Buttonbox (BITSI) "
+        "Tools > Device Manager): add a device 'BITSI "
         "sound/voice key' with the label soundkey, Key: sound, Calibrate "
         "at the start: off (the demo calibrates after a key press). Found: "
         f"{type(soundkey).__name__ if soundkey is not None else 'no device'}")
 # The box and its port settings (see the README of the plugin)
 for _name, _value in soundkey.parent.portInfo.items():
-    thisExp.extraInfo[f'radboudbox_{_name}'] = _value
+    thisExp.extraInfo[f'bitsi_{_name}'] = _value
 
 # Hamming ramp at the start of the beep (Experiment info: hamming)
 _hamming = expInfo.get('hamming', 'yes')

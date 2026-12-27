@@ -5,7 +5,7 @@
 
 import pytest
 
-from psychopy_radboudbox.debounce import Debouncer, is_debounce_time
+from psychopy_bitsi.debounce import Debouncer, is_debounce_time
 
 
 def changes(*characters, until=1000):

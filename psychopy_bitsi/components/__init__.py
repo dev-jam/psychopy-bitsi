@@ -1,5 +1,5 @@
 """
-This file is part of psychopy-radboudbox.
+This file is part of psychopy-bitsi.
 
 Copyright (C) 2016-2026 Bob Rosbag <mail@bobrosbag.nl>
 
@@ -18,10 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
-Builder support: device backends that make the Radboud Buttonbox a device
-of PsychoPy's own Button Box and Sound Sensor components, and two
-components of this plugin, Radboud Buttonbox Trigger and Radboud
-Buttonbox Control, that use such a device.
+Builder support: device backends that make the BITSI buttonbox a device of
+PsychoPy's own Button Box and Sound Sensor components, and two components
+of this plugin, BITSI Trigger and BITSI Control, that use such a device.
 """
 
 __author__ = "Bob Rosbag"
@@ -37,8 +36,8 @@ from psychopy.experiment.components.soundsensor import SoundSensorComponent
 from psychopy.experiment.devices import DeviceBackend
 from psychopy.localization import _translate
 
+from ..bitsi import COMMANDS, VALUE_COMMANDS
 from ..debounce import DEBOUNCE_TIME_DEFAULT
-from ..radboudbox import COMMANDS, VALUE_COMMANDS
 
 HERE = Path(__file__).parent
 # Builder reads <HERE>/<theme>/<stem>.png and <stem>@2x.png (themes light,
@@ -52,17 +51,17 @@ def _device_params(profile):
     on the device's page (other categories start folded away).
     """
     params = {}
-    params['radboudboxPort'] = Param(
+    params['bitsiPort'] = Param(
         profile.get('port') or '', valType='str', inputType='single',
         categ='Basic', label=_translate('Port'),
         hint=_translate('Port of the box, e.g. COM3 or /dev/ttyACM0; empty: '
                         'the first buttonbox found'))
-    params['radboudboxExtendedMode'] = Param(
+    params['bitsiExtendedMode'] = Param(
         True, valType='bool', inputType='bool', categ='Basic',
         label=_translate('Bitsi extended mode'),
         hint=_translate('Must match the mode of the box; needed for the '
                         'sound and voice key and for control commands'))
-    params['radboudboxWrongPortSettings'] = Param(
+    params['bitsiWrongPortSettings'] = Param(
         'error', valType='str', inputType='choice', categ='Basic',
         allowedVals=['error', 'warning'],
         label=_translate('Wrong port settings'),
@@ -73,115 +72,115 @@ def _device_params(profile):
 
 
 DEVICE_CODE = (
-    "    port=%(radboudboxPort)s,\n"
-    "    extendedMode=%(radboudboxExtendedMode)s,\n"
-    "    wrongPortSettings=%(radboudboxWrongPortSettings)s,\n"
+    "    port=%(bitsiPort)s,\n"
+    "    extendedMode=%(bitsiExtendedMode)s,\n"
+    "    wrongPortSettings=%(bitsiWrongPortSettings)s,\n"
 )
 
 
-class RadboudboxButtonBoxBackend(DeviceBackend):
-    """The buttons of the Radboud Buttonbox for the Button Box component:
+class BitsiButtonBoxBackend(DeviceBackend):
+    """The buttons of the BITSI for the Button Box component:
     button A-H is button 0-7.
     """
-    backendLabel = _translate('Radboud Buttonbox (BITSI)')
-    deviceClass = 'psychopy_radboudbox.radboudbox.RadboudboxButtonGroup'
-    icon = 'light/radboudboxTrigger.png'
-    plugin = 'psychopy-radboudbox'
+    backendLabel = _translate('BITSI buttonbox')
+    deviceClass = 'psychopy_bitsi.bitsi.BitsiButtonGroup'
+    icon = 'light/bitsiTrigger.png'
+    plugin = 'psychopy-bitsi'
 
     def getParams(self):
         params, order = _device_params(self.profile or {})
-        params['radboudboxDebounceTime'] = Param(
+        params['bitsiDebounceTime'] = Param(
             DEBOUNCE_TIME_DEFAULT, valType='num', inputType='single',
             categ='Basic', label=_translate('Debounce time (ms)'),
             hint=_translate('Drops bounces of the buttons within this time, '
                             '0: off'))
-        return params, order + ['radboudboxDebounceTime']
+        return params, order + ['bitsiDebounceTime']
 
     def writeDeviceCode(self, buff):
         inits = getInitVals(self.params)
         code = (
-            "# initialize %(name)s (Radboud Buttonbox buttons)\n"
+            "# initialize %(name)s (BITSI buttons)\n"
             "deviceManager.addDevice(\n"
             f"    deviceClass='{self.deviceClass}',\n"
             "    deviceName=%(name)s,\n"
             + DEVICE_CODE +
-            "    debounceTime=%(radboudboxDebounceTime)s,\n"
+            "    debounceTime=%(bitsiDebounceTime)s,\n"
             ")\n"
         )
         buff.writeIndentedLines(code % inits)
 
 
-class RadboudboxSoundSensorBackend(DeviceBackend):
-    """The sound or voice key of the Radboud Buttonbox for the Sound Sensor
+class BitsiSoundSensorBackend(DeviceBackend):
+    """The sound or voice key of the BITSI for the Sound Sensor
     component (extended mode).
     """
-    backendLabel = _translate('Radboud Buttonbox (BITSI) sound/voice key')
-    deviceClass = 'psychopy_radboudbox.radboudbox.RadboudboxSoundSensorGroup'
-    icon = 'light/radboudboxControl.png'
-    plugin = 'psychopy-radboudbox'
+    backendLabel = _translate('BITSI sound/voice key')
+    deviceClass = 'psychopy_bitsi.bitsi.BitsiSoundSensorGroup'
+    icon = 'light/bitsiControl.png'
+    plugin = 'psychopy-bitsi'
 
     def getParams(self):
         profile = self.profile or {}
         params, order = _device_params(profile)
-        params['radboudboxSensor'] = Param(
+        params['bitsiSensor'] = Param(
             profile.get('sensor') or 'sound', valType='str',
             inputType='choice', categ='Basic',
             allowedVals=['sound', 'voice'], label=_translate('Key'),
             hint=_translate('The sound key or the voice key of the box'))
-        params['radboudboxCalibrate'] = Param(
+        params['bitsiCalibrate'] = Param(
             True, valType='bool', inputType='bool', categ='Basic',
             label=_translate('Calibrate at the start'),
             hint=_translate('Calibrate the silence when the experiment '
                             'starts (1 s: be silent)'))
-        return params, order + ['radboudboxSensor', 'radboudboxCalibrate']
+        return params, order + ['bitsiSensor', 'bitsiCalibrate']
 
     def writeDeviceCode(self, buff):
         inits = getInitVals(self.params)
         code = (
-            "# initialize %(name)s (Radboud Buttonbox sound/voice key)\n"
+            "# initialize %(name)s (BITSI sound/voice key)\n"
             "deviceManager.addDevice(\n"
             f"    deviceClass='{self.deviceClass}',\n"
             "    deviceName=%(name)s,\n"
             + DEVICE_CODE +
-            "    sensor=%(radboudboxSensor)s,\n"
-            "    calibrate=%(radboudboxCalibrate)s,\n"
+            "    sensor=%(bitsiSensor)s,\n"
+            "    calibrate=%(bitsiCalibrate)s,\n"
             ")\n"
         )
         buff.writeIndentedLines(code % inits)
 
 
-ButtonBoxComponent.registerBackend(RadboudboxButtonBoxBackend)
-SoundSensorComponent.registerBackend(RadboudboxSoundSensorBackend)
+ButtonBoxComponent.registerBackend(BitsiButtonBoxBackend)
+SoundSensorComponent.registerBackend(BitsiSoundSensorBackend)
 
 
 def _require_sender(component):
     # Imports are written before the code of the components
     component.exp.requireImport(
-        importName='RadboudboxSender',
-        importFrom='psychopy_radboudbox.radboudbox')
+        importName='BitsiSender',
+        importFrom='psychopy_bitsi.bitsi')
 
 
 def _write_get_device(component, buff):
     """The component's own sender for its device of Device Manager."""
     code = (
-        "# Radboud Buttonbox of %(name)s, set up in Device Manager\n"
-        "%(name)s = RadboudboxSender(device=%(deviceLabel)s)\n"
+        "# BITSI of %(name)s, set up in Device Manager\n"
+        "%(name)s = BitsiSender(device=%(deviceLabel)s)\n"
     )
     buff.writeIndentedLines(code % getInitVals(component.params))
 
 
-class RadboudboxTriggerComponent(BaseDeviceComponent):
-    """Sends a trigger value through the Radboud Buttonbox when the
+class BitsiTriggerComponent(BaseDeviceComponent):
+    """Sends a trigger value through the BITSI when the
     component starts, and an optional value (e.g. 0) when it stops.
     """
     categories = ['I/O', 'EEG']
     targets = ['PsychoPy']
-    iconFile = HERE / 'radboudboxTrigger.png'
-    tooltip = _translate('Radboud Buttonbox Trigger: send a trigger value '
-                         'through the Radboud Buttonbox')
-    plugin = 'psychopy-radboudbox'
+    iconFile = HERE / 'bitsiTrigger.png'
+    tooltip = _translate('BITSI Trigger: send a trigger value '
+                         'through the BITSI')
+    plugin = 'psychopy-bitsi'
 
-    def __init__(self, exp, parentName, name='radboudboxTrigger',
+    def __init__(self, exp, parentName, name='bitsiTrigger',
                  startType='time (s)', startVal=0.0,
                  stopType='duration (s)', stopVal=0.05,
                  startEstim='', durationEstim='',
@@ -194,7 +193,7 @@ class RadboudboxTriggerComponent(BaseDeviceComponent):
             startEstim=startEstim, durationEstim=durationEstim,
             deviceLabel=deviceLabel, syncScreenRefresh=syncScreenRefresh,
             disabled=disabled)
-        self.type = 'RadboudboxTrigger'
+        self.type = 'BitsiTrigger'
         _require_sender(self)
         self.order += ['startData', 'stopData']
         self.params['startData'] = Param(
@@ -257,20 +256,20 @@ class RadboudboxTriggerComponent(BaseDeviceComponent):
         BaseDeviceComponent.writeRoutineEndCode(self, buff)
 
 
-class RadboudboxControlComponent(BaseDeviceComponent):
-    """Sends a control command to the Radboud Buttonbox (extended mode)
+class BitsiControlComponent(BaseDeviceComponent):
+    """Sends a control command to the BITSI (extended mode)
     when the component starts; without a stop time it is then finished. Analog In logs the answer of the box as
     <name>.analogIn; Calibrate waits 1 s (be silent; put it in a Routine
     of its own).
     """
     categories = ['I/O']
     targets = ['PsychoPy']
-    iconFile = HERE / 'radboudboxControl.png'
-    tooltip = _translate('Radboud Buttonbox Control: send a control command '
-                         'to the Radboud Buttonbox')
-    plugin = 'psychopy-radboudbox'
+    iconFile = HERE / 'bitsiControl.png'
+    tooltip = _translate('BITSI Control: send a control command '
+                         'to the BITSI')
+    plugin = 'psychopy-bitsi'
 
-    def __init__(self, exp, parentName, name='radboudboxControl',
+    def __init__(self, exp, parentName, name='bitsiControl',
                  startType='time (s)', startVal=0.0,
                  stopType='duration (s)', stopVal='',
                  startEstim='', durationEstim='',
@@ -283,7 +282,7 @@ class RadboudboxControlComponent(BaseDeviceComponent):
             startEstim=startEstim, durationEstim=durationEstim,
             deviceLabel=deviceLabel, syncScreenRefresh=syncScreenRefresh,
             disabled=disabled)
-        self.type = 'RadboudboxControl'
+        self.type = 'BitsiControl'
         _require_sender(self)
         self.order += ['command', 'commandValue']
         self.params['command'] = Param(
@@ -342,6 +341,6 @@ class RadboudboxControlComponent(BaseDeviceComponent):
         return str(self.params['stopVal'].val).strip() in ('', 'None')
 
 
-for _component in (RadboudboxTriggerComponent, RadboudboxControlComponent):
-    _component.registerBackend(RadboudboxButtonBoxBackend)
-    _component.registerBackend(RadboudboxSoundSensorBackend)
+for _component in (BitsiTriggerComponent, BitsiControlComponent):
+    _component.registerBackend(BitsiButtonBoxBackend)
+    _component.registerBackend(BitsiSoundSensorBackend)

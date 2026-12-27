@@ -1,5 +1,5 @@
 """
-This file is part of psychopy-radboudbox.
+This file is part of psychopy-bitsi.
 
 Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
 
@@ -20,7 +20,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The bounces of the buttons: the contacts of a button can bounce, and one
 press then gives several presses and releases within a few ms. The same
-filter as in opensesame-plugin-bitsi. psychopy-radboudbox (0.2.0 and later)
+filter as in opensesame-plugin-bitsi. psychopy-bitsi
 and opensesame-plugin-radboudbox (7.3.0 and later) each have a copy of this
 module, the same below the licence header: change them together.
 """

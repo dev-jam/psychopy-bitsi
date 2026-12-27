@@ -19,17 +19,17 @@ from psychopy.experiment.components.code import CodeComponent
 from psychopy.experiment.components.soundsensor import SoundSensorComponent
 from psychopy.experiment.components.text import TextComponent
 
-from psychopy_radboudbox.components import (RadboudboxButtonBoxBackend,
-                                            RadboudboxControlComponent,
-                                            RadboudboxSoundSensorBackend,
-                                            RadboudboxTriggerComponent)
+from psychopy_bitsi.components import (BitsiButtonBoxBackend,
+                                       BitsiControlComponent,
+                                       BitsiSoundSensorBackend,
+                                       BitsiTriggerComponent)
 
 HERE = Path(__file__).parent
 
 # As the app does: the components of a loaded experiment come from the
 # entry points of the plugin
 plugins.scanPlugins()
-assert plugins.loadPlugin('psychopy-radboudbox')
+assert plugins.loadPlugin('psychopy-bitsi')
 
 RUNNER = '''
 import sys, threading, time
@@ -62,17 +62,17 @@ print('WRITTEN', bytes(box.written))
 
 @pytest.fixture
 def device_config(tmp_path, monkeypatch):
-    backend = RadboudboxButtonBoxBackend({'deviceName': None})
-    backend.name = 'radboudbox'
-    backend.params['radboudboxPort'].val = '/dev/fakebox0'
+    backend = BitsiButtonBoxBackend({'deviceName': None})
+    backend.name = 'bitsi'
+    backend.params['bitsiPort'].val = '/dev/fakebox0'
     devices = dict(prefs.devices)
     monkeypatch.setattr(prefs, '_devices', devices, raising=False)
-    devices['radboudbox'] = backend
-    voice = RadboudboxSoundSensorBackend({'deviceName': None})
+    devices['bitsi'] = backend
+    voice = BitsiSoundSensorBackend({'deviceName': None})
     voice.name = 'voicekey'
-    voice.params['radboudboxPort'].val = '/dev/fakebox0'
-    voice.params['radboudboxSensor'].val = 'voice'
-    voice.params['radboudboxCalibrate'].val = False
+    voice.params['bitsiPort'].val = '/dev/fakebox0'
+    voice.params['bitsiSensor'].val = 'voice'
+    voice.params['bitsiCalibrate'].val = False
     devices['voicekey'] = voice
     return backend
 
@@ -89,13 +89,13 @@ def make_experiment():
     routine.addComponent(TextComponent(exp, 'trial', name='stim', text='X',
                                        stopVal=5))
     routine.addComponent(ButtonBoxComponent(
-        exp, 'trial', name='buttonBox', deviceLabel='radboudbox', stopVal='',
+        exp, 'trial', name='buttonBox', deviceLabel='bitsi', stopVal='',
         forceEndRoutine=True, store='first', allowedButtons='1',
         storeCorrect=True, correctAns='1'))
-    routine.addComponent(RadboudboxTriggerComponent(
-        exp, 'trial', name='trigger', deviceLabel='radboudbox', startData=7))
-    routine.addComponent(RadboudboxControlComponent(
-        exp, 'trial', name='analog', deviceLabel='radboudbox',
+    routine.addComponent(BitsiTriggerComponent(
+        exp, 'trial', name='trigger', deviceLabel='bitsi', startData=7))
+    routine.addComponent(BitsiControlComponent(
+        exp, 'trial', name='analog', deviceLabel='bitsi',
         command='Analog In 3'))
     routine.addComponent(SoundSensorComponent(
         exp, 'trial', name='voice', deviceLabel='voicekey', stopVal='',
@@ -109,16 +109,16 @@ def make_experiment():
 
 def test_debounce_time_of_a_device(tmp_path, device_config):
     """Also on for a device from before there was a debounce time."""
-    device = prefs.devices['radboudbox']
-    assert device.params['radboudboxDebounceTime'].val == 10
+    device = prefs.devices['bitsi']
+    assert device.params['bitsiDebounceTime'].val == 10
     script = make_experiment().writeScript(str(tmp_path / 'test.psyexp'))
     assert '    debounceTime=10.0,\n' in script
     data = device.getJSON()
-    del data['params']['radboudboxDebounceTime']
-    old = RadboudboxButtonBoxBackend.fromJSON(data)
-    assert old.params['radboudboxPort'].val == '/dev/fakebox0'
-    assert old.params['radboudboxDebounceTime'].val == 10
-    device.params['radboudboxDebounceTime'].val = '0'
+    del data['params']['bitsiDebounceTime']
+    old = BitsiButtonBoxBackend.fromJSON(data)
+    assert old.params['bitsiPort'].val == '/dev/fakebox0'
+    assert old.params['bitsiDebounceTime'].val == 10
+    device.params['bitsiDebounceTime'].val = '0'
     script = make_experiment().writeScript(str(tmp_path / 'test.psyexp'))
     assert '    debounceTime=0.0,\n' in script
     # The sound and voice key have none
@@ -127,7 +127,7 @@ def test_debounce_time_of_a_device(tmp_path, device_config):
 
 def test_save_load_compile(tmp_path, device_config):
     exp = make_experiment()
-    psyexp = tmp_path / 'radboudbox_test.psyexp'
+    psyexp = tmp_path / 'bitsi_test.psyexp'
     exp.saveToXML(str(psyexp))
     loaded = experiment.Experiment()
     loaded.loadFromXML(str(psyexp))
@@ -137,11 +137,11 @@ def test_save_load_compile(tmp_path, device_config):
                            'voice', 'saveRt']
     assert str(trial['trigger'].params['startData'].val) == '7'
     assert trial['analog'].params['command'].val == 'Analog In 3'
-    assert trial['buttonBox'].params['deviceLabel'].val == 'radboudbox'
+    assert trial['buttonBox'].params['deviceLabel'].val == 'bitsi'
     script = loaded.writeScript(str(psyexp))
-    compile(script, 'radboudbox_test.py', 'exec')
-    assert ("deviceClass='psychopy_radboudbox.radboudbox."
-            "RadboudboxButtonGroup'") in script
+    compile(script, 'bitsi_test.py', 'exec')
+    assert ("deviceClass='psychopy_bitsi.bitsi."
+            "BitsiButtonGroup'") in script
     assert "port='/dev/fakebox0'" in script
     assert "sensor='voice'" in script
     assert 'win.callOnFlip(trigger.sendMarker, int(7))' in script
@@ -152,9 +152,9 @@ def test_save_load_compile(tmp_path, device_config):
                     reason='needs a display (xvfb-run)')
 def test_run_experiment(tmp_path, device_config):
     exp = make_experiment()
-    psyexp = tmp_path / 'radboudbox_test.psyexp'
+    psyexp = tmp_path / 'bitsi_test.psyexp'
     exp.saveToXML(str(psyexp))
-    script = tmp_path / 'radboudbox_test.py'
+    script = tmp_path / 'bitsi_test.py'
     script.write_text(exp.writeScript(str(psyexp)))
     runner = tmp_path / 'runner.py'
     runner.write_text(RUNNER.format(tests=str(HERE), script=str(script)))
