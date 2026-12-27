@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-28
 
 - changed: the plugin has a new name, psychopy-bitsi (before: psychopy-radboudbox), as opensesame-plugin-bitsi. All names in it changed too: the package is `psychopy_bitsi`, the classes are `BitsiButtonGroup`, `BitsiSoundSensorGroup`, `BitsiDevice`, `BitsiSender` and `BitsiError`, the components are *BITSI Trigger* and *BITSI Control*, the devices in Device Manager *BITSI buttonbox* and *BITSI sound/voice key*, and the demo is `demo/bitsi_latency_audio_tester.psyexp` with `bitsi_...` columns. What the plugin does is the same. Experiments and devices in Device Manager that were made with psychopy-radboudbox don't work with it: make them again, and uninstall psychopy-radboudbox
 - changed: messages say "the BITSI" instead of "the Radboud Buttonbox", and the udev rule in the ModemManager warning has the file name of the one in opensesame-plugin-bitsi
@@ -52,7 +52,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - changelog: links to the versions
 - `tools/build_demo.py` builds the demo experiment
 
-[Unreleased]: https://github.com/dev-jam/psychopy-bitsi/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/dev-jam/psychopy-bitsi/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/dev-jam/psychopy-bitsi/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/dev-jam/psychopy-bitsi/compare/0.1.3...0.2.0
 [0.1.3]: https://github.com/dev-jam/psychopy-bitsi/compare/0.1.2...0.1.3
 [0.1.2]: https://github.com/dev-jam/psychopy-bitsi/compare/0.1.1...0.1.2
