@@ -1,10 +1,11 @@
-psychopy-bitsi (0.2.0-2) UNRELEASED; urgency=medium
+psychopy-bitsi (0.3.0-1) trixie; urgency=medium
 
   * Rename the source package from psychopy-radboudbox and the binary
     package from python3-psychopy-radboudbox, as upstream; the new package
     replaces the old one (Conflicts, Replaces).
+  * New upstream release.
 
- -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 28 Dec 2026 00:30:00 +0100
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 28 Dec 2026 00:36:13 +0100
 
 psychopy-radboudbox (0.2.0-1) trixie; urgency=medium
 
