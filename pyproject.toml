@@ -1,15 +1,15 @@
 [tool.poetry]
-name = "psychopy-radboudbox"
-version = "0.2.0"
-description = "PsychoPy plugin for the Radboud Buttonbox (BITSI): button responses, sound and voice key, and triggers"
+name = "psychopy-bitsi"
+version = "0.3.0"
+description = "PsychoPy plugin for the BITSI buttonbox of the Radboud University: button responses, sound and voice key, and triggers"
 authors = ["Bob Rosbag <mail@bobrosbag.nl>"]
 readme = "README.md"
 packages = [
-    {include = "psychopy_radboudbox"},
+    {include = "psychopy_bitsi"},
 ]
 license = "GPL-3.0-or-later"
-homepage = "https://github.com/dev-jam/psychopy-radboudbox"
-repository = "https://github.com/dev-jam/psychopy-radboudbox"
+homepage = "https://github.com/dev-jam/psychopy-bitsi"
+repository = "https://github.com/dev-jam/psychopy-bitsi"
 keywords = ["psychopy", "radboud", "buttonbox", "bitsi"]
 
 [tool.poetry.dependencies]
@@ -20,13 +20,13 @@ pyserial = ">= 3.5"
 # Builder finds the components and the device backends here; the hardware
 # classes are found by their import path
 [tool.poetry.plugins."psychopy.experiment.components"]
-RadboudboxTriggerComponent = "psychopy_radboudbox.components:RadboudboxTriggerComponent"
-RadboudboxControlComponent = "psychopy_radboudbox.components:RadboudboxControlComponent"
-RadboudboxButtonBoxBackend = "psychopy_radboudbox.components:RadboudboxButtonBoxBackend"
-RadboudboxSoundSensorBackend = "psychopy_radboudbox.components:RadboudboxSoundSensorBackend"
+BitsiTriggerComponent = "psychopy_bitsi.components:BitsiTriggerComponent"
+BitsiControlComponent = "psychopy_bitsi.components:BitsiControlComponent"
+BitsiButtonBoxBackend = "psychopy_bitsi.components:BitsiButtonBoxBackend"
+BitsiSoundSensorBackend = "psychopy_bitsi.components:BitsiSoundSensorBackend"
 
 [tool.poetry.plugins."psychopy.hardware"]
-radboudbox = "psychopy_radboudbox.radboudbox"
+bitsi = "psychopy_bitsi.bitsi"
 
 [build-system]
 requires = ["poetry-core"]

@@ -12,16 +12,16 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from psychopy_radboudbox.components import (RadboudboxButtonBoxBackend,
-                                            RadboudboxControlComponent,
-                                            RadboudboxSoundSensorBackend,
-                                            RadboudboxTriggerComponent)
+from psychopy_bitsi.components import (BitsiButtonBoxBackend,
+                                       BitsiControlComponent,
+                                       BitsiSoundSensorBackend,
+                                       BitsiTriggerComponent)
 
 THEMES = ('light', 'dark', 'classic')
 
 
-@pytest.mark.parametrize('component', [RadboudboxTriggerComponent,
-                                       RadboudboxControlComponent])
+@pytest.mark.parametrize('component', [BitsiTriggerComponent,
+                                       BitsiControlComponent])
 @pytest.mark.parametrize('theme', THEMES)
 def test_component_icon_per_theme(component, theme):
     icon = Path(component.iconFile)
@@ -32,14 +32,14 @@ def test_component_icon_per_theme(component, theme):
     assert Image.open(matches['@2x']).size == (96, 96)
 
 
-@pytest.mark.parametrize('backend', [RadboudboxButtonBoxBackend,
-                                     RadboudboxSoundSensorBackend])
+@pytest.mark.parametrize('backend', [BitsiButtonBoxBackend,
+                                     BitsiSoundSensorBackend])
 def test_backend_icon_exists(backend):
     assert backend.getIconFile().is_file()
 
 
-@pytest.mark.parametrize('backend', [RadboudboxButtonBoxBackend,
-                                     RadboudboxSoundSensorBackend])
+@pytest.mark.parametrize('backend', [BitsiButtonBoxBackend,
+                                     BitsiSoundSensorBackend])
 def test_backend_params_shown_in_device_manager(backend):
     """Device Manager (psychopy_app 2026.2.1, deviceManager/panel.py) shows
     the params of category Basic (or None) on the device's page and folds

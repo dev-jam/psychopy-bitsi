@@ -16,11 +16,11 @@ from psychopy.hardware.manager import DeviceManager
 from serial.tools import list_ports
 from serial.tools.list_ports_common import ListPortInfo
 
-from psychopy_radboudbox import portcheck
-from psychopy_radboudbox.radboudbox import (RadboudboxButtonGroup,
-                                            RadboudboxDevice,
-                                            RadboudboxError,
-                                            RadboudboxSoundSensorGroup)
+from psychopy_bitsi import portcheck
+from psychopy_bitsi.bitsi import (BitsiButtonGroup,
+                                  BitsiDevice,
+                                  BitsiError,
+                                  BitsiSoundSensorGroup)
 
 from conftest import ID_2014, ID_SIMPLE, FakeSerial
 
@@ -38,7 +38,7 @@ def wait_for(condition, timeout=1.0):
 
 def test_open_extended_keeps_id_string(fake_box):
     fake_box(PORT)
-    device = RadboudboxDevice(port=PORT)
+    device = BitsiDevice(port=PORT)
     assert device.idString == 'BITSI_extend mode, Ready! w:2018'
     assert device.portInfo['id_string'] == device.idString
     assert device.portInfo['port'] == PORT
@@ -49,13 +49,13 @@ def test_open_extended_keeps_id_string(fake_box):
 
 def test_mode_mismatch_is_an_error(fake_box):
     fake_box(PORT, id_string=ID_SIMPLE)
-    with pytest.raises(RadboudboxError, match='simple mode'):
-        RadboudboxDevice(port=PORT, extendedMode=True)
+    with pytest.raises(BitsiError, match='simple mode'):
+        BitsiDevice(port=PORT, extendedMode=True)
 
 
 def test_missing_id_string_warns_and_opens(fake_box):
     fake_box(PORT, id_string=None)
-    device = RadboudboxDevice(port=PORT)
+    device = BitsiDevice(port=PORT)
     assert device.idString == 'USB serial timeout'
     device.close()
 
@@ -68,7 +68,7 @@ def test_box_that_restarts_is_awaited(fake_box, monkeypatch, port):
     timer = threading.Timer(0.5, fake_box, (PORT,))
     timer.start()
     try:
-        device = RadboudboxDevice(port=port)
+        device = BitsiDevice(port=port)
     finally:
         timer.join()
     assert device.port == PORT
@@ -85,7 +85,7 @@ def test_box_goes_away_while_it_is_opened(fake_box, monkeypatch):
             raise serial.SerialException('device disconnected')
         original(self, value)
     monkeypatch.setattr(FakeSerial, 'setDTR', set_dtr)
-    device = RadboudboxDevice(port=PORT)
+    device = BitsiDevice(port=PORT)
     assert lost and device.idString == 'BITSI_extend mode, Ready! w:2018'
     device.close()
 
@@ -105,10 +105,10 @@ def test_port_that_cannot_be_opened_yet(fake_box, monkeypatch, seconds, opens):
     monkeypatch.setattr(FakeSerial, '__init__', not_yet)
     start = time.monotonic()
     if opens:
-        assert RadboudboxDevice(port=PORT).idString
+        assert BitsiDevice(port=PORT).idString
         return
-    with pytest.raises(RadboudboxError, match='Could not open port'):
-        RadboudboxDevice(port=PORT)
+    with pytest.raises(BitsiError, match='Could not open port'):
+        BitsiDevice(port=PORT)
     assert time.monotonic() - start < 4
 
 
@@ -118,15 +118,15 @@ def test_box_keeps_going_away(fake_box, monkeypatch):
     def set_dtr(self, value):
         raise serial.SerialException('device disconnected')
     monkeypatch.setattr(FakeSerial, 'setDTR', set_dtr)
-    with pytest.raises(RadboudboxError, match='Could not access.*'
+    with pytest.raises(BitsiError, match='Could not access.*'
                                               'disconnected'):
-        RadboudboxDevice(port=PORT)
+        BitsiDevice(port=PORT)
 
 
 def test_missing_port_is_an_error(fake_box):
-    with pytest.raises(RadboudboxError, match='Could not open port.*'
+    with pytest.raises(BitsiError, match='Could not open port.*'
                        'Serial ports of this computer: '):
-        RadboudboxDevice(port='/dev/nothing')
+        BitsiDevice(port='/dev/nothing')
 
 
 def windows(monkeypatch, ports, ports_of_drivers):
@@ -157,21 +157,21 @@ def windows(monkeypatch, ports, ports_of_drivers):
 def test_two_devices_with_one_name(fake_box, monkeypatch):
     fake_box('COM3')
     windows(monkeypatch, [('COM3', '1'), ('COM3', '2')], ['COM3'])
-    with pytest.raises(RadboudboxError, match='More than one device has the '
+    with pytest.raises(BitsiError, match='More than one device has the '
                                               'port name COM3'):
-        RadboudboxDevice(port='COM3')
+        BitsiDevice(port='COM3')
 
 
 @pytest.mark.parametrize('ports_of_drivers, message', [
-    (['COM1', 'COM5'], 'Windows shows the Radboud Buttonbox as COM3'),
+    (['COM1', 'COM5'], 'Windows shows the BITSI as COM3'),
     (['COM3'], 'Could not open port COM3'),
     (None, 'Could not open port COM3')])
 def test_port_that_only_has_a_name(fake_box, monkeypatch, ports_of_drivers,
                                    message):
     windows(monkeypatch, [('COM3', '1')], ports_of_drivers)
     monkeypatch.setattr(portcheck, 'port_exists', lambda port: True)
-    with pytest.raises(RadboudboxError, match=message):
-        RadboudboxDevice(port='COM3')
+    with pytest.raises(BitsiError, match=message):
+        BitsiDevice(port='COM3')
 
 
 @pytest.mark.parametrize('kwargs, message', [
@@ -182,8 +182,8 @@ def test_port_that_only_has_a_name(fake_box, monkeypatch, ports_of_drivers,
     ({'port': PORT, 'deviceId': 0}, 'not both'),
 ])
 def test_invalid_settings(fake_box, kwargs, message):
-    with pytest.raises(RadboudboxError, match=message):
-        RadboudboxDevice(**kwargs)
+    with pytest.raises(BitsiError, match=message):
+        BitsiDevice(**kwargs)
 
 
 def test_timestamps_while_python_code_runs(fake_box):
@@ -194,7 +194,7 @@ def test_timestamps_while_python_code_runs(fake_box):
     before = sys.getswitchinterval()
     box = fake_box(PORT)
     # Presses without releases, faster than anybody can
-    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=0)
+    buttons = BitsiButtonGroup(port=PORT, debounceTime=0)
     assert sys.getswitchinterval() == 0.0005
     stop = threading.Event()
 
@@ -220,7 +220,7 @@ def test_timestamps_while_python_code_runs(fake_box):
 
 def test_buttons_timestamped_on_arrival(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     clock = core.Clock()
     buttons.resetTimer(clock)
     box.press('A')
@@ -246,7 +246,7 @@ def press_with_bounce(box, bounce='aA'):
 
 def test_debounce_time_is_on_by_default(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     assert buttons.debounceTime == 10
     # Read together: one time, also on a busy computer
     box.press('AaA')
@@ -256,7 +256,7 @@ def test_debounce_time_is_on_by_default(fake_box):
 
 def test_bounces_stay_without_debounce_time(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=0)
+    buttons = BitsiButtonGroup(port=PORT, debounceTime=0)
     press_with_bounce(box)
     time.sleep(0.05)
     assert [r.value for r in buttons.getResponses()] == [True, False, True]
@@ -265,7 +265,7 @@ def test_bounces_stay_without_debounce_time(fake_box):
 def test_debounce_time_drops_bounces(fake_box):
     box = fake_box(PORT)
     # Much more than the sleeps of a busy computer
-    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=100)
+    buttons = BitsiButtonGroup(port=PORT, debounceTime=100)
     clock = core.Clock()
     buttons.resetTimer(clock)
     t_press = clock.getTime()
@@ -287,7 +287,7 @@ def test_debounce_time_drops_bounces(fake_box):
 
 def test_real_release_soon_after_the_press(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=100)
+    buttons = BitsiButtonGroup(port=PORT, debounceTime=100)
     clock = core.Clock()
     buttons.resetTimer(clock)
     box.press('A')
@@ -307,7 +307,7 @@ def test_real_release_soon_after_the_press(fake_box):
 def test_bounce_after_the_responses_were_cleared(fake_box, clear):
     """The next component starts between a press and its bounce."""
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT, debounceTime=100)
+    buttons = BitsiButtonGroup(port=PORT, debounceTime=100)
     box.press('A')
     time.sleep(0.01)
     clear(buttons)
@@ -321,14 +321,14 @@ def test_bounce_after_the_responses_were_cleared(fake_box, clear):
 @pytest.mark.parametrize('value', [-1, 101, '10', None, True])
 def test_wrong_debounce_time(fake_box, value):
     fake_box(PORT)
-    with pytest.raises(RadboudboxError, match='debounceTime should be'):
-        RadboudboxButtonGroup(port=PORT, debounceTime=value)
+    with pytest.raises(BitsiError, match='debounceTime should be'):
+        BitsiButtonGroup(port=PORT, debounceTime=value)
 
 
 def test_reset_timer_when_interrupted(fake_box):
     """The computer does something else between the reads of the clocks."""
     fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     clock = core.Clock()
     exact = clock.getTime() - core.getTime()
 
@@ -348,7 +348,7 @@ def test_reset_timer_when_interrupted(fake_box):
 def test_response_before_reset_timer_is_negative(fake_box):
     # A component that starts later, without discarding earlier responses
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     box.press('A')
     time.sleep(0.1)
     clock = core.Clock()
@@ -360,7 +360,7 @@ def test_response_before_reset_timer_is_negative(fake_box):
 
 def test_get_responses_filters_state_and_channel(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     box.press('AaBbC')
     assert wait_for(lambda: buttons.parent._characters)
     time.sleep(0.02)
@@ -373,7 +373,7 @@ def test_get_responses_filters_state_and_channel(fake_box):
 
 def test_channels_limits_buttons(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT, channels=2)
+    buttons = BitsiButtonGroup(port=PORT, channels=2)
     box.press('ABC')
     time.sleep(0.05)
     assert [r.channel for r in buttons.getResponses()] == [0, 1]
@@ -381,7 +381,7 @@ def test_channels_limits_buttons(fake_box):
 
 def test_clear_responses_drops_earlier(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     box.press('A')
     time.sleep(0.05)
     buttons.clearResponses()
@@ -392,12 +392,12 @@ def test_clear_responses_drops_earlier(fake_box):
 
 def test_send_marker_extended_and_simple(fake_box):
     box = fake_box(PORT)
-    device = RadboudboxDevice(port=PORT)
+    device = BitsiDevice(port=PORT)
     device.sendMarker(5)
     assert bytes(box.written) == b'M\x05'
     device.close()
     box = fake_box('/dev/fakebox1', id_string=ID_SIMPLE)
-    device = RadboudboxDevice(port='/dev/fakebox1', extendedMode=False)
+    device = BitsiDevice(port='/dev/fakebox1', extendedMode=False)
     device.sendMarker(255)
     assert bytes(box.written) == b'\xff'
     device.close()
@@ -406,47 +406,47 @@ def test_send_marker_extended_and_simple(fake_box):
 @pytest.mark.parametrize('value', [256, -1, True, '1', 1.0, None])
 def test_send_marker_rejects(fake_box, value):
     fake_box(PORT)
-    device = RadboudboxDevice(port=PORT)
-    with pytest.raises(RadboudboxError, match='0 to 255'):
+    device = BitsiDevice(port=PORT)
+    with pytest.raises(BitsiError, match='0 to 255'):
         device.sendMarker(value)
     device.close()
 
 
 def test_commands(fake_box):
     box = fake_box(PORT)
-    device = RadboudboxDevice(port=PORT)
+    device = BitsiDevice(port=PORT)
     device.sendCommand('Tone')
     device.sendCommand('Pulse Time', 100)
     device.sendCommand('LEDs Input')
     assert bytes(box.written) == b'TXdLI'
-    with pytest.raises(RadboudboxError, match='takes no value'):
+    with pytest.raises(BitsiError, match='takes no value'):
         device.sendCommand('Tone', 3)
-    with pytest.raises(RadboudboxError, match='0 to 255'):
+    with pytest.raises(BitsiError, match='0 to 255'):
         device.sendCommand('Marker Out', 300)
-    with pytest.raises(RadboudboxError, match='Unknown command'):
+    with pytest.raises(BitsiError, match='Unknown command'):
         device.sendCommand('Beep')
     device.close()
 
 
 def test_commands_need_extended_mode(fake_box):
     fake_box(PORT, id_string=ID_SIMPLE)
-    device = RadboudboxDevice(port=PORT, extendedMode=False)
-    with pytest.raises(RadboudboxError, match='extended mode'):
+    device = BitsiDevice(port=PORT, extendedMode=False)
+    with pytest.raises(BitsiError, match='extended mode'):
         device.sendCommand('Tone')
     device.close()
 
 
 def test_pulse_needs_newer_firmware(fake_box):
     fake_box(PORT, id_string=ID_2014)
-    device = RadboudboxDevice(port=PORT)
-    with pytest.raises(RadboudboxError, match='2014 firmware'):
+    device = BitsiDevice(port=PORT)
+    with pytest.raises(BitsiError, match='2014 firmware'):
         device.sendCommand('Pulse Out', 3)
     device.close()
 
 
 def test_analog_in_while_buttons_arrive(fake_box):
     box = fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
     box.press('A')
     assert buttons.sendCommand('Analog In 2') == 512
     assert bytes(box.written) == b'A2'
@@ -459,15 +459,15 @@ def test_analog_in_while_buttons_arrive(fake_box):
 
 def test_analog_in_2014_firmware_without_line_end(fake_box):
     fake_box(PORT, analog_answer=b'37')
-    device = RadboudboxDevice(port=PORT)
+    device = BitsiDevice(port=PORT)
     assert device.sendCommand('Analog In 1') == 37
     device.close()
 
 
 def test_analog_in_without_answer(fake_box):
     fake_box(PORT, analog_answer=None)
-    device = RadboudboxDevice(port=PORT)
-    with pytest.raises(RadboudboxError, match='did not answer'):
+    device = BitsiDevice(port=PORT)
+    with pytest.raises(BitsiError, match='did not answer'):
         device.sendCommand('Analog In 1')
     device.close()
 
@@ -475,7 +475,7 @@ def test_analog_in_without_answer(fake_box):
 def test_sound_sensor_detects_after_clear(fake_box):
     box = fake_box(PORT)
     start = time.monotonic()
-    voice = RadboudboxSoundSensorGroup(port=PORT, sensor='voice')
+    voice = BitsiSoundSensorGroup(port=PORT, sensor='voice')
     # Calibrated: 1 s of silence
     assert time.monotonic() - start >= 1.0
     assert bytes(box.written) == b'CV'
@@ -489,17 +489,17 @@ def test_sound_sensor_detects_after_clear(fake_box):
 
 def test_sound_sensor_needs_extended_mode(fake_box):
     fake_box(PORT, id_string=ID_SIMPLE)
-    with pytest.raises(RadboudboxError, match='extended mode'):
-        RadboudboxSoundSensorGroup(port=PORT, extendedMode=False)
+    with pytest.raises(BitsiError, match='extended mode'):
+        BitsiSoundSensorGroup(port=PORT, extendedMode=False)
 
 
 def test_groups_share_the_box(fake_box):
     box = fake_box(PORT)
     buttons = DeviceManager.addDevice(
-        deviceClass='psychopy_radboudbox.radboudbox.RadboudboxButtonGroup',
+        deviceClass='psychopy_bitsi.bitsi.BitsiButtonGroup',
         deviceName='buttons', port=PORT)
     sound = DeviceManager.addDevice(
-        deviceClass='psychopy_radboudbox.radboudbox.RadboudboxSoundSensorGroup',
+        deviceClass='psychopy_bitsi.bitsi.BitsiSoundSensorGroup',
         deviceName='sound', port='', calibrate=False)
     assert sound.parent is buttons.parent
     box.press('AS')
@@ -511,14 +511,14 @@ def test_groups_share_the_box(fake_box):
 
 def test_groups_with_other_extended_mode(fake_box):
     fake_box(PORT)
-    RadboudboxButtonGroup(port=PORT)
-    with pytest.raises(RadboudboxError, match='same extended mode'):
-        RadboudboxButtonGroup(port=PORT, extendedMode=False)
+    BitsiButtonGroup(port=PORT)
+    with pytest.raises(BitsiError, match='same extended mode'):
+        BitsiButtonGroup(port=PORT, extendedMode=False)
 
 
 def test_reader_error_is_raised_in_main_thread(fake_box):
     fake_box(PORT)
-    buttons = RadboudboxButtonGroup(port=PORT)
+    buttons = BitsiButtonGroup(port=PORT)
 
     def broken_read(size=1):
         raise OSError('device disconnected')
@@ -527,14 +527,14 @@ def test_reader_error_is_raised_in_main_thread(fake_box):
     # Each call gives the cause, not only the first
     for call in (buttons.getResponses, buttons.getResponses,
                  lambda: buttons.sendMarker(0)):
-        with pytest.raises(RadboudboxError, match='device disconnected'):
+        with pytest.raises(BitsiError, match='device disconnected'):
             call()
 
 
 @pytest.mark.parametrize('extended', [True, False])
 def test_write_error_names_the_box(fake_box, extended):
     fake_box(PORT, id_string=ID_2014 if extended else ID_SIMPLE)
-    buttons = RadboudboxButtonGroup(port=PORT, extendedMode=extended)
+    buttons = BitsiButtonGroup(port=PORT, extendedMode=extended)
 
     def broken_write(data):
         raise serial.SerialException('write failed: Input/output error')
@@ -543,9 +543,8 @@ def test_write_error_names_the_box(fake_box, extended):
     if extended:
         calls.append(lambda: buttons.sendCommand('Tone'))
     for call in calls:
-        with pytest.raises(RadboudboxError, match=f'Writing to the Radboud '
-                                                  f'Buttonbox on {PORT} '
-                                                  f'failed: write failed'):
+        with pytest.raises(BitsiError, match=f'Writing to the BITSI on '
+                                             f'{PORT} failed: write failed'):
             call()
 
 
@@ -555,4 +554,4 @@ def test_available_devices_never_fail(monkeypatch):
     def broken():
         raise OSError('no access')
     monkeypatch.setattr(list_ports, 'comports', broken)
-    assert RadboudboxButtonGroup.getAvailableDevices() == []
+    assert BitsiButtonGroup.getAvailableDevices() == []

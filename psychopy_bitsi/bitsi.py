@@ -1,5 +1,5 @@
 """
-This file is part of psychopy-radboudbox.
+This file is part of psychopy-bitsi.
 
 Copyright (C) 2016-2026 Bob Rosbag <mail@bobrosbag.nl>
 
@@ -18,14 +18,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
-The Radboud Buttonbox (BITSI) as PsychoPy devices, through rusocsci.
+The BITSI buttonbox as PsychoPy devices, through rusocsci.
 
-RadboudboxDevice owns the box: rusocsci opens the port and sends to it, a
+BitsiDevice owns the box: rusocsci opens the port and sends to it, a
 reader thread reads every character the box sends and timestamps it when
-it arrives (the box doesn't send times). RadboudboxButtonGroup (buttons
-A-H) and RadboudboxSoundSensorGroup (sound or voice key) take their
+it arrives (the box doesn't send times). BitsiButtonGroup (buttons
+A-H) and BitsiSoundSensorGroup (sound or voice key) take their
 characters from it; they are what Builder's Button Box and Sound Sensor
-components use. Both create the RadboudboxDevice of their port through
+components use. Both create the BitsiDevice of their port through
 DeviceManager, or use the one that is already there.
 """
 
@@ -50,7 +50,7 @@ from psychopy.hardware.soundsensor import (BaseSoundSensorGroup,
 from . import portcheck
 from .debounce import (BUTTONS, DEBOUNCE_TIME_DEFAULT, DEBOUNCE_TIME_MAX,
                        Debouncer, is_debounce_time)
-from .portcheck import RadboudboxError
+from .portcheck import BitsiError
 
 # The box sends S or V once after a Detect Sound or Detect Voice command
 SENSOR_CODES = {'sound': 'S', 'voice': 'V'}
@@ -124,8 +124,8 @@ WRONG_PORT_SETTINGS = ('error', 'warning')
 
 def _check_bool(name, value):
     if not isinstance(value, bool):
-        raise RadboudboxError(f'{name} should be True or False, not '
-                              f'{value!r}')
+        raise BitsiError(f'{name} should be True or False, not '
+                         f'{value!r}')
     return value
 
 
@@ -133,8 +133,8 @@ def _check_byte(name, value):
     # bool is an int too: True would send 1
     if not isinstance(value, int) or isinstance(value, bool) \
             or not 0 <= value <= 255:
-        raise RadboudboxError(f'{name} should be a whole number from 0 to '
-                              f'255, not {value!r}')
+        raise BitsiError(f'{name} should be a whole number from 0 to '
+                         f'255, not {value!r}')
     return value
 
 
@@ -151,10 +151,10 @@ class _NotOpened(Exception):
     """The port is there, but could not be opened."""
 
 
-class RadboudboxDevice(BaseDevice):
-    """The Radboud Buttonbox on one port. Usually made by
-    RadboudboxButtonGroup or RadboudboxSoundSensorGroup; in Coder it can be
-    made directly, e.g. to send triggers only.
+class BitsiDevice(BaseDevice):
+    """The BITSI on one port. Usually made by BitsiButtonGroup or
+    BitsiSoundSensorGroup; in Coder it can be made directly, e.g. to send
+    triggers only.
 
     Parameters
     ----------
@@ -176,20 +176,20 @@ class RadboudboxDevice(BaseDevice):
                  deviceId=None):
         self.extendedMode = _check_bool('extendedMode', extendedMode)
         if wrongPortSettings not in WRONG_PORT_SETTINGS:
-            raise RadboudboxError(f"wrongPortSettings should be 'error' or "
-                                  f"'warning', not {wrongPortSettings!r}")
+            raise BitsiError(f"wrongPortSettings should be 'error' or "
+                             f"'warning', not {wrongPortSettings!r}")
         if port is None:
             port = ''
         if not isinstance(port, str):
-            raise RadboudboxError(f'port should be a port name such as COM3 '
-                                  f'or /dev/ttyACM0, or empty, not {port!r}')
+            raise BitsiError(f'port should be a port name such as COM3 '
+                             f'or /dev/ttyACM0, or empty, not {port!r}')
         if deviceId is not None and (not isinstance(deviceId, int)
                                      or isinstance(deviceId, bool)):
-            raise RadboudboxError(f'deviceId should be a whole number (0 is '
-                                  f'the device connected last) or None, not '
-                                  f'{deviceId!r}')
+            raise BitsiError(f'deviceId should be a whole number (0 is '
+                             f'the device connected last) or None, not '
+                             f'{deviceId!r}')
         if port and deviceId is not None:
-            raise RadboudboxError('Give a port or a deviceId, not both')
+            raise BitsiError('Give a port or a deviceId, not both')
         # The nodes (button and sound sensor groups) that take characters
         self.nodes = []
         self._lock = threading.Lock()
@@ -205,7 +205,7 @@ class RadboudboxDevice(BaseDevice):
         self._box._device.timeout = READ_TIMEOUT
         _use_short_switch_interval(self)
         self._thread = threading.Thread(target=self._read_loop,
-                                        name='radboudbox reader',
+                                        name='bitsi reader',
                                         daemon=True)
         self._thread.start()
 
@@ -224,7 +224,7 @@ class RadboudboxDevice(BaseDevice):
             else:
                 try:
                     return portcheck.find_port(serial_list(), device_id)
-                except RadboudboxError:
+                except BitsiError:
                     if last:
                         raise
             time.sleep(GONE_INTERVAL)
@@ -239,7 +239,7 @@ class RadboudboxDevice(BaseDevice):
             except ConnectionError as e:
                 attempts += 1
                 if attempts == OPEN_ATTEMPTS:
-                    raise RadboudboxError(str(e)) from e
+                    raise BitsiError(str(e)) from e
                 logging.debug(f'Opening the box again: {e}')
             except _NotOpened as e:
                 # A box that is just back after its restart can't be opened
@@ -247,7 +247,7 @@ class RadboudboxDevice(BaseDevice):
                 if end is None:
                     end = time.monotonic() + GONE_TIMEOUT
                 elif time.monotonic() > end:
-                    raise RadboudboxError(str(e)) from e
+                    raise BitsiError(str(e)) from e
                 time.sleep(OPEN_INTERVAL)
 
     def _open_port(self, port, device_id, wrong_port_settings):
@@ -257,9 +257,9 @@ class RadboudboxDevice(BaseDevice):
         try:
             from rusocsci import buttonbox, extended, utils
         except ImportError as e:
-            raise RadboudboxError('The RuSocSci package could not be '
-                                  'imported. Please install it: pip install '
-                                  'rusocsci') from e
+            raise BitsiError('The RuSocSci package could not be '
+                             'imported. Please install it: pip install '
+                             'rusocsci') from e
         port = self._wait_for_port(port, device_id, utils.serialList)
         portcheck.check_port_name(port)
         # rusocsci reads the ID string of the box, but doesn't keep it
@@ -277,7 +277,7 @@ class RadboudboxDevice(BaseDevice):
             else:
                 box = buttonbox.Buttonbox(port=port)
         except Exception as e:
-            raise ConnectionError(f'Could not access the Radboud Buttonbox '
+            raise ConnectionError(f'Could not access the BITSI '
                                   f'on port {port}: {e}') from e
         finally:
             utils.open = open_port
@@ -285,22 +285,21 @@ class RadboudboxDevice(BaseDevice):
         if box._device is None:
             if portcheck.is_inactive_port(port):
                 raise _NotOpened(portcheck.PORT_NOT_ACTIVE.format(port=port))
-            raise _NotOpened(f'Could not open port {port} of the Radboud '
-                             f'Buttonbox, see the log for the reason. Serial '
-                             f'ports of this computer: '
-                             f'{portcheck.serial_ports()}')
+            raise _NotOpened(f'Could not open port {port} of the BITSI, see '
+                             f'the log for the reason. Serial ports of this '
+                             f'computer: {portcheck.serial_ports()}')
         self.idString = id_strings[0] if id_strings else None
         check = portcheck.PortCheck(wrong_port_settings)
         try:
             self._check_mode(self.idString)
             check.check(port)
-        except RadboudboxError:
+        except BitsiError:
             box.close()
             raise
         check.info['id_string'] = self.idString
         # e.g. type, port, driver, port_settings, latency_timer (README)
         self.portInfo = check.info
-        logging.info(f'Radboud Buttonbox on {self.portInfo["port"]}: '
+        logging.info(f'BITSI on {self.portInfo["port"]}: '
                      f'{self.idString}')
         return box
 
@@ -312,7 +311,7 @@ class RadboudboxDevice(BaseDevice):
         mode = 'extended' if self.extendedMode else 'simple'
         if id_string is None or 'Ready!' not in id_string:
             logging.warning(
-                f'The Radboud Buttonbox did not send its ID string '
+                f'The BITSI did not send its ID string '
                 f'({id_string!r}), so it could not be checked that the box '
                 f'is in {mode} mode')
             return
@@ -321,13 +320,13 @@ class RadboudboxDevice(BaseDevice):
         elif 'BITSI mode' in id_string or 'BITSI event mode' in id_string:
             box_mode = 'simple'
         else:
-            raise RadboudboxError(
-                f"The Radboud Buttonbox is in a mode this plugin doesn't "
+            raise BitsiError(
+                f"The BITSI is in a mode this plugin doesn't "
                 f"support ('{id_string}'). Switch it to {mode} mode: hold two "
                 f"buttons while connecting it ({MODE_BUTTONS})")
         if box_mode != mode:
-            raise RadboudboxError(
-                f"The Radboud Buttonbox is in {box_mode} mode, but extended "
+            raise BitsiError(
+                f"The BITSI is in {box_mode} mode, but extended "
                 f"mode is {self.extendedMode} ({mode} mode). Change the "
                 f"device setting, or switch the box: hold two buttons while "
                 f"connecting it ({MODE_BUTTONS})")
@@ -366,11 +365,11 @@ class RadboudboxDevice(BaseDevice):
         error = self._error
         if error is not None:
             # Kept: each later call gives the cause too
-            raise RadboudboxError(f'Reading from the Radboud Buttonbox on '
-                                  f'{self.port} failed: {error}') from error
+            raise BitsiError(f'Reading from the BITSI on '
+                             f'{self.port} failed: {error}') from error
         if not alive and not self._stop_event.is_set():
-            raise RadboudboxError(f'The reader thread of the Radboud '
-                                  f'Buttonbox on {self.port} has stopped')
+            raise BitsiError(f'The reader thread of the BITSI on '
+                             f'{self.port} has stopped')
 
     def dispatchMessages(self):
         """Passes the characters that arrived to the nodes that take them.
@@ -386,7 +385,7 @@ class RadboudboxDevice(BaseDevice):
                     node.receiveCharacter(character, t)
                     taken = True
             if not taken:
-                logging.debug(f'Radboud Buttonbox: {character!r} at {t} '
+                logging.debug(f'BITSI: {character!r} at {t} '
                               f'dropped, no device takes it')
         for node in self.nodes:
             node.receiveCertain(now)
@@ -417,8 +416,8 @@ class RadboudboxDevice(BaseDevice):
             yield
         except OSError as e:
             # Also serial.SerialException
-            raise RadboudboxError(f'Writing to the Radboud Buttonbox on '
-                                  f'{self.port} failed: {e}') from e
+            raise BitsiError(f'Writing to the BITSI on '
+                             f'{self.port} failed: {e}') from e
 
     def _write(self, characters):
         """Sends a command (extended mode): a list of characters (sent as
@@ -448,26 +447,26 @@ class RadboudboxDevice(BaseDevice):
         None.
         """
         if not self.extendedMode:
-            raise RadboudboxError('Commands only work in Bitsi extended mode')
+            raise BitsiError('Commands only work in Bitsi extended mode')
         if command not in COMMANDS:
-            raise RadboudboxError(f"Unknown command {command!r}, choose one "
-                                  f"of: {', '.join(COMMANDS)}")
+            raise BitsiError(f"Unknown command {command!r}, choose one "
+                             f"of: {', '.join(COMMANDS)}")
         if command in NEWER_FIRMWARE_COMMANDS and self.idString is not None \
                 and self.idString.rstrip().endswith('Ready!'):
-            raise RadboudboxError(
+            raise BitsiError(
                 f"'{command}' needs newer buttonbox firmware (2015-11-18 or "
                 f"2018); this box has the 2014 firmware ('{self.idString}')")
         characters = list(COMMANDS[command])
         if command in VALUE_COMMANDS:
             characters.append(_check_byte(f'The value of {command}', value))
         elif value is not None:
-            raise RadboudboxError(f"'{command}' takes no value, not "
-                                  f"{value!r}")
+            raise BitsiError(f"'{command}' takes no value, not "
+                             f"{value!r}")
         if command in ANALOG_IN_COMMANDS:
             # Digits of an earlier answer
             self._drop_analog()
         self._write(characters)
-        logging.exp(f'Radboud Buttonbox: sent {command}'
+        logging.exp(f'BITSI: sent {command}'
                     + ('' if value is None else f' {value}'))
         if command in CALIBRATE_COMMANDS:
             time.sleep(CALIBRATE_TIME)
@@ -503,18 +502,18 @@ class RadboudboxDevice(BaseDevice):
             digits += character
         self._raise_error()
         if not digits:
-            raise RadboudboxError(f"The Radboud Buttonbox did not answer "
-                                  f"'{command}' within "
-                                  f"{int(ANALOG_IN_TIMEOUT * 1000)} ms")
+            raise BitsiError(f"The BITSI did not answer "
+                             f"'{command}' within "
+                             f"{int(ANALOG_IN_TIMEOUT * 1000)} ms")
         return int(digits)
 
     # --- DeviceManager ---
 
     def isSameDevice(self, other):
-        if isinstance(other, RadboudboxDevice):
+        if isinstance(other, BitsiDevice):
             return _same_port(self.port, other.port)
-        if isinstance(other, (RadboudboxButtonGroup,
-                              RadboudboxSoundSensorGroup)):
+        if isinstance(other, (BitsiButtonGroup,
+                              BitsiSoundSensorGroup)):
             return other.parent is self
         if isinstance(other, dict) and other.get('port'):
             return _same_port(self.port, other['port'])
@@ -525,7 +524,7 @@ class RadboudboxDevice(BaseDevice):
         devices = []
         for info in portcheck.list_buttonbox_ports():
             devices.append({
-                'deviceName': f'Radboud Buttonbox '
+                'deviceName': f'BITSI '
                               f'{portcheck.box_type(info.vid)} ({info.device})',
                 'port': info.device,
             })
@@ -537,7 +536,7 @@ class RadboudboxDevice(BaseDevice):
         if self._thread is not None:
             self._thread.join(timeout=1)
             if self._thread.is_alive():
-                logging.warning('The reader thread of the Radboud Buttonbox '
+                logging.warning('The reader thread of the BITSI '
                                 'did not end')
         _release_short_switch_interval(self)
         if self._box is not None:
@@ -545,7 +544,7 @@ class RadboudboxDevice(BaseDevice):
                 self._box.close()
             except Exception as e:
                 # Also at the end after an error: raising would hide it
-                logging.warning(f'Failed to close the Radboud Buttonbox: {e}')
+                logging.warning(f'Failed to close the BITSI: {e}')
             self._box = None
 
     def __del__(self):
@@ -562,7 +561,7 @@ def _use_short_switch_interval(device):
         _switch_interval_before = sys.getswitchinterval()
         if _switch_interval_before > SWITCH_INTERVAL:
             sys.setswitchinterval(SWITCH_INTERVAL)
-            logging.info(f'Radboud Buttonbox: Python switch interval '
+            logging.info(f'BITSI: Python switch interval '
                          f'{_switch_interval_before * 1000:g} ms -> '
                          f'{SWITCH_INTERVAL * 1000:g} ms')
     _switch_interval_users.append(device)
@@ -580,35 +579,35 @@ def _release_short_switch_interval(device):
 
 
 def resolve_device(port, extendedMode, wrongPortSettings):
-    """The RadboudboxDevice of the port in DeviceManager, or a new one
+    """The BitsiDevice of the port in DeviceManager, or a new one
     added to it. An empty port takes the box that is there, when there is
     one.
     """
     port = (port or '').strip()
     devices = list(DeviceManager.getInitialisedDevices(
-        RadboudboxDevice).values())
+        BitsiDevice).values())
     if port:
         devices = [d for d in devices if d.isSameDevice({'port': port})]
     elif len(devices) > 1:
-        raise RadboudboxError(
-            f'There are {len(devices)} Radboud Buttonboxes: set the port of '
+        raise BitsiError(
+            f'There are {len(devices)} BITSI buttonboxes: set the port of '
             f'each device (' + ', '.join(d.port for d in devices) + ')')
     if devices:
         device = devices[0]
         if device.extendedMode != extendedMode:
-            raise RadboudboxError(
-                f'The Radboud Buttonbox on {device.port} is already set up '
+            raise BitsiError(
+                f'The BITSI on {device.port} is already set up '
                 f'with extended mode {device.extendedMode}: use the same '
                 f'extended mode for all devices of this box')
         return device
     return DeviceManager.addDevice(
-        deviceClass='psychopy_radboudbox.radboudbox.RadboudboxDevice',
-        deviceName=f'radboudbox@{port or "autodetect"}',
+        deviceClass='psychopy_bitsi.bitsi.BitsiDevice',
+        deviceName=f'bitsi@{port or "autodetect"}',
         port=port, extendedMode=extendedMode,
         wrongPortSettings=wrongPortSettings)
 
 
-class _RadboudboxNode:
+class _BitsiNode:
     """What the button and sound sensor groups share: the parent box, its
     clock and its commands.
     """
@@ -646,15 +645,15 @@ class _RadboudboxNode:
         """Characters that were dropped before the node got them."""
 
     def sendMarker(self, value):
-        """See RadboudboxDevice.sendMarker()."""
+        """See BitsiDevice.sendMarker()."""
         return self.parent.sendMarker(value)
 
     def sendCommand(self, command, value=None):
-        """See RadboudboxDevice.sendCommand()."""
+        """See BitsiDevice.sendCommand()."""
         return self.parent.sendCommand(command, value)
 
     def isSameDevice(self, other):
-        if isinstance(other, _RadboudboxNode):
+        if isinstance(other, _BitsiNode):
             return other is self
         if isinstance(other, dict):
             return self._same_profile(other)
@@ -665,15 +664,15 @@ class _RadboudboxNode:
             self.parent.nodes.remove(self)
 
 
-class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
-    """The buttons of the Radboud Buttonbox: channel 0-7 is button A-H;
+class BitsiButtonGroup(_BitsiNode, BaseButtonGroup):
+    """The buttons of the BITSI: channel 0-7 is button A-H;
     a press has value True, a release False. The time of a response is
     the moment it arrived from the box, on the clock of resetTimer().
 
     Parameters
     ----------
     port, extendedMode, wrongPortSettings
-        See RadboudboxDevice.
+        See BitsiDevice.
     channels : int
         Number of buttons (1-8).
     debounceTime : int or float
@@ -686,12 +685,12 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
                  channels=len(BUTTONS), debounceTime=DEBOUNCE_TIME_DEFAULT):
         if not isinstance(channels, int) or isinstance(channels, bool) \
                 or not 1 <= channels <= len(BUTTONS):
-            raise RadboudboxError(f'channels should be the number of buttons, '
-                                  f'1 to {len(BUTTONS)}, not {channels!r}')
+            raise BitsiError(f'channels should be the number of buttons, '
+                             f'1 to {len(BUTTONS)}, not {channels!r}')
         if not is_debounce_time(debounceTime):
-            raise RadboudboxError(f'debounceTime should be a number from 0 '
-                                  f'(off) to {DEBOUNCE_TIME_MAX} ms, not '
-                                  f'{debounceTime!r}')
+            raise BitsiError(f'debounceTime should be a number from 0 '
+                             f'(off) to {DEBOUNCE_TIME_MAX} ms, not '
+                             f'{debounceTime!r}')
         self.debounceTime = debounceTime
         self._debouncer = Debouncer(debounceTime / 1000) if debounceTime \
             else None
@@ -711,7 +710,7 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
         if self._debouncer is None:
             super().receiveCharacter(character, t)
         elif self._debouncer.add(character, t):
-            logging.exp(f'Radboud Buttonbox: dropped a bounce of button '
+            logging.exp(f'BITSI: dropped a bounce of button '
                         f'{character.upper()}')
 
     def receiveCertain(self, now):
@@ -744,11 +743,11 @@ class RadboudboxButtonGroup(_RadboudboxNode, BaseButtonGroup):
     @staticmethod
     def getAvailableDevices():
         return [dict(profile, deviceName=profile['deviceName'] + ' buttons')
-                for profile in RadboudboxDevice.getAvailableDevices()]
+                for profile in BitsiDevice.getAvailableDevices()]
 
 
-class RadboudboxSoundSensorGroup(_RadboudboxNode, BaseSoundSensorGroup):
-    """The sound or voice key of the Radboud Buttonbox (extended mode),
+class BitsiSoundSensorGroup(_BitsiNode, BaseSoundSensorGroup):
+    """The sound or voice key of the BITSI (extended mode),
     one channel. The box sends a response once after each Detect command;
     clearResponses() sends it, so detection starts when a Sound Sensor
     component starts. A response has value True; the box sends no end of
@@ -757,7 +756,7 @@ class RadboudboxSoundSensorGroup(_RadboudboxNode, BaseSoundSensorGroup):
     Parameters
     ----------
     port, extendedMode, wrongPortSettings
-        See RadboudboxDevice.
+        See BitsiDevice.
     sensor : str
         'sound' (sound key) or 'voice' (voice key).
     calibrate : bool
@@ -767,12 +766,12 @@ class RadboudboxSoundSensorGroup(_RadboudboxNode, BaseSoundSensorGroup):
     def __init__(self, port='', extendedMode=True, wrongPortSettings='error',
                  sensor='sound', calibrate=True):
         if sensor not in SENSOR_CODES:
-            raise RadboudboxError(f"sensor should be 'sound' or 'voice', not "
-                                  f"{sensor!r}")
+            raise BitsiError(f"sensor should be 'sound' or 'voice', not "
+                             f"{sensor!r}")
         _check_bool('calibrate', calibrate)
         if not extendedMode:
-            raise RadboudboxError('The sound and voice key only work in Bitsi '
-                                  'extended mode')
+            raise BitsiError('The sound and voice key only work in Bitsi '
+                             'extended mode')
         self.sensor = sensor
         self.code = SENSOR_CODES[sensor]
         BaseSoundSensorGroup.__init__(self, channels=1, threshold=None)
@@ -806,7 +805,7 @@ class RadboudboxSoundSensorGroup(_RadboudboxNode, BaseSoundSensorGroup):
 
     def _setThreshold(self, threshold, channel=None):
         if threshold is not None:
-            logging.warning('The Radboud Buttonbox has no threshold for its '
+            logging.warning('The BITSI has no threshold for its '
                             'sound and voice key; it calibrates the silence')
         return False
 
@@ -817,7 +816,7 @@ class RadboudboxSoundSensorGroup(_RadboudboxNode, BaseSoundSensorGroup):
     @staticmethod
     def getAvailableDevices():
         devices = []
-        for profile in RadboudboxDevice.getAvailableDevices():
+        for profile in BitsiDevice.getAvailableDevices():
             for sensor in SENSOR_CODES:
                 devices.append(dict(
                     profile, sensor=sensor,
@@ -825,14 +824,14 @@ class RadboudboxSoundSensorGroup(_RadboudboxNode, BaseSoundSensorGroup):
         return devices
 
 
-class RadboudboxSender:
-    """What a Radboud Buttonbox Trigger or Control component uses: one per
+class BitsiSender:
+    """What a BITSI Trigger or Control component uses: one per
     component, with its own status (as psychopy.hardware.button.ButtonBox
     for the Button Box component), for a device of Device Manager.
 
     Parameters
     ----------
-    device : str or RadboudboxDevice or a group
+    device : str or BitsiDevice or a group
         The label of the device in Device Manager, or the device.
     """
 
@@ -841,19 +840,18 @@ class RadboudboxSender:
             label = device
             device = DeviceManager.getDevice(label)
             if device is None:
-                raise RadboudboxError(
-                    f'There is no device {label!r}: choose a Radboud '
-                    f'Buttonbox device of Device Manager')
-        if not isinstance(device, (RadboudboxDevice, _RadboudboxNode)):
-            raise RadboudboxError(f'{device!r} is not a Radboud Buttonbox '
-                                  f'device')
+                raise BitsiError(
+                    f'There is no device {label!r}: choose a BITSI device of '
+                    f'Device Manager')
+        if not isinstance(device, (BitsiDevice, _BitsiNode)):
+            raise BitsiError(f'{device!r} is not a BITSI device')
         self.device = device
         self.status = constants.NOT_STARTED
 
     def sendMarker(self, value):
-        """See RadboudboxDevice.sendMarker()."""
+        """See BitsiDevice.sendMarker()."""
         return self.device.sendMarker(value)
 
     def sendCommand(self, command, value=None):
-        """See RadboudboxDevice.sendCommand()."""
+        """See BitsiDevice.sendCommand()."""
         return self.device.sendCommand(command, value)

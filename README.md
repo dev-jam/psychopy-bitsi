@@ -1,11 +1,13 @@
-PsychoPy Plugin: Radboud Buttonbox
+PsychoPy Plugin: BITSI
 ==========
 
-*A PsychoPy plugin for the Radboud Buttonbox (BITSI): button responses, sound and voice key, and stimulus synchronization triggers to data acquisition systems.*
+*A PsychoPy plugin for the BITSI buttonbox of the Radboud University: button responses, sound and voice key, and stimulus synchronization triggers to data acquisition systems.*
 
 Copyright (C) 2016-2026 Bob Rosbag
 
-This plugin makes use of the RuSocSci python package developed by Wilbert van Ham. Radboud Buttonbox is developed by Pascal de Water. It is the PsychoPy version of [opensesame-plugin-radboudbox](https://github.com/dev-jam/opensesame-plugin-radboudbox).
+This plugin makes use of the RuSocSci python package developed by Wilbert van Ham. The BITSI (Radboud Buttonbox) is developed by Pascal de Water. The plugin started as the PsychoPy version of [opensesame-plugin-radboudbox](https://github.com/dev-jam/opensesame-plugin-radboudbox), and was called psychopy-radboudbox before version 0.3.0.
+
+For OpenSesame there is [opensesame-plugin-bitsi](https://github.com/dev-jam/opensesame-plugin-bitsi). That plugin reads the box in a process of its own; this one reads it in a thread of the experiment (see [Timing](#foreground-and-background-items-are-not-needed-in-psychopy)).
 
 
 ## About
@@ -23,18 +25,18 @@ For more information:
 The plugin works the way PsychoPy handles response hardware since 2026.1: a *device* is set up once in Builder's **Device Manager**, and components in a Routine use it by its label. The plugin adds:
 
 - **Device backends** for PsychoPy's own components:
-  - *Radboud Buttonbox (BITSI)* for the **Button Box** component: buttons A-H are buttons 0-7; *Register button press on* Press is A-H, Release is a-h.
-  - *Radboud Buttonbox (BITSI) sound/voice key* for the **Sound Sensor** component (extended mode).
+  - *BITSI buttonbox* for the **Button Box** component: buttons A-H are buttons 0-7; *Register button press on* Press is A-H, Release is a-h.
+  - *BITSI sound/voice key* for the **Sound Sensor** component (extended mode).
 - Two components (category I/O):
-  - **Radboud Buttonbox Trigger** sends a trigger value when it starts and a stop value (default 0) when it stops, e.g. a 50 ms pulse. It replaces radboudbox_send_trigger with its pulse mode.
-  - **Radboud Buttonbox Control** sends a control command when it starts (Calibrate Sound/Voice, Detect Sound/Voice, Marker Out, Pulse Out, Pulse Time, Analog Out 1/2, Tone, Analog In 1-4, LEDs Off/Input/Output; see the table in the README of the OpenSesame plugin for the firmware that has them). Analog In logs the answer as `[name].analogIn`. Calibrate waits 1 s (be silent): put it in a Routine of its own.
-- Hardware classes for Coder (`psychopy_radboudbox.radboudbox`): `RadboudboxButtonGroup`, `RadboudboxSoundSensorGroup` and `RadboudboxDevice`.
+  - **BITSI Trigger** sends a trigger value when it starts and a stop value (default 0) when it stops, e.g. a 50 ms pulse. It replaces radboudbox_send_trigger with its pulse mode.
+  - **BITSI Control** sends a control command when it starts (Calibrate Sound/Voice, Detect Sound/Voice, Marker Out, Pulse Out, Pulse Time, Analog Out 1/2, Tone, Analog In 1-4, LEDs Off/Input/Output; see the table in the README of opensesame-plugin-radboudbox for the firmware that has them). Analog In logs the answer as `[name].analogIn`. Calibrate waits 1 s (be silent): put it in a Routine of its own.
+- Hardware classes for Coder (`psychopy_bitsi.bitsi`): `BitsiButtonGroup`, `BitsiSoundSensorGroup` and `BitsiDevice`.
 
 The Trigger and Control components use a device of either backend; one box can have both a buttons device and a sound/voice key device (they share the port; set the same *Bitsi extended mode* for both).
 
 Install:
 
-    pip install psychopy-radboudbox
+    pip install psychopy-bitsi
 
 or in PsychoPy: Tools > Plugins/packages manager. PsychoPy Studio can't install it yet: its plugin manager only offers the plugins registered in PsychoPy's plugin index and has no install from a file. The plugin needs Python 3.10 or later and the [RuSocSci](https://pypi.org/project/RuSocSci/) package, which is installed with it.
 
@@ -43,7 +45,7 @@ or in PsychoPy: Tools > Plugins/packages manager. PsychoPy Studio can't install 
 
 ## Foreground and background items are not needed in PsychoPy
 
-The OpenSesame plugin has a foreground item (radboudbox_collect_buttons_fg) and background items (bg_start, bg_wait, bg_stop). The PsychoPy plugin has neither, and doesn't need them:
+opensesame-plugin-radboudbox has a foreground item (radboudbox_collect_buttons_fg) and background items (bg_start, bg_wait, bg_stop); in opensesame-plugin-bitsi it is a setting of bitsi_collect_buttons. The PsychoPy plugin has neither, and doesn't need them:
 
 - **OpenSesame** runs the items of a sequence one after another: an item that waits for a button holds up the next item, e.g. the stimulus. To collect buttons while a stimulus is shown, the plugin needed a thread that a start item starts and a wait or stop item ends.
 - **PsychoPy** Builder runs all components of a Routine at the same time: each frame, every component checks its start and stop time and does its part (draw a stimulus, read responses). A Button Box component reads the box while a Text or Image component in the same Routine is shown. *Force end of Routine* gives the foreground behaviour (wait for the response); a start and a stop time give the background behaviour (collect for a time window, also while other stimuli change).
@@ -53,11 +55,11 @@ The OpenSesame plugin has a foreground item (radboudbox_collect_buttons_fg) and 
 | radboudbox_init | a device in Device Manager (port, Bitsi extended mode, Wrong port settings, Debounce time) |
 | radboudbox_collect_buttons_fg | Button Box component, *Force end of Routine* on, duration empty |
 | radboudbox_collect_buttons_bg_start/_wait/_stop | Button Box component with a start and stop time in the Routine of the stimuli; its duration is the timeout |
-| radboudbox_send_trigger (pulse mode) | Radboud Buttonbox Trigger (start value, stop value 0, duration = pulse time) |
-| radboudbox_send_control | Radboud Buttonbox Control |
+| radboudbox_send_trigger (pulse mode) | BITSI Trigger (start value, stop value 0, duration = pulse time) |
+| radboudbox_send_control | BITSI Control |
 | Detect Sound/Voice + collect S/V | Sound Sensor component (it starts detection itself) |
 
-What stays in the background is the **reading**: the box sends no times, so a response is only as exact as the moment it is read. A Builder component asks for responses once per frame (16.7 ms at 60 Hz); timestamped then, a response would be up to a frame late. So `RadboudboxDevice` runs one reader thread per box for the whole experiment: it reads each character the moment it arrives and timestamps it then (`psychopy.core.getTime()`); the components get these timestamps, converted to their clock. The thread also keeps the answer of Analog In apart from the buttons, so Analog In works while buttons are collected.
+What stays in the background is the **reading**: the box sends no times, so a response is only as exact as the moment it is read. A Builder component asks for responses once per frame (16.7 ms at 60 Hz); timestamped then, a response would be up to a frame late. So `BitsiDevice` runs one reader thread per box for the whole experiment: it reads each character the moment it arrives and timestamps it then (`psychopy.core.getTime()`); the components get these timestamps, converted to their clock. The thread also keeps the answer of Analog In apart from the buttons, so Analog In works while buttons are collected.
 
 **Timing.** The frame rate decides when a component *sees* a response (e.g. when *Force end of Routine* ends the Routine: at the next frame), not the time that is logged: `[name].rt` and the times of the Sound Sensor are the moments the characters arrived, as in the OpenSesame plugin. One thing in Python can delay the reader thread: a thread that runs Python code (the frame loop) keeps Python's interpreter lock for up to its *switch interval*, 5 ms by default. While a box is open, the plugin sets the switch interval to 0.5 ms (`sys.setswitchinterval()`; restored when the last box is closed, logged at level info). Measured with a simulated box and a busy Python thread: the timestamp was median 5.2 ms (max 5.4 ms) late with 5 ms, median 0.7 ms (max 0.9 ms) with 0.5 ms; without load 0.1 ms (max 0.3 ms). Not yet measured with a real box: the USB latency of the box comes on top (BITSI 2015: latency timer 1 ms, checked by the device).
 
@@ -68,14 +70,14 @@ Responses that span several Routines (start in one, end in a later one) are kept
 
 ## Builder
 
-1. Device Manager (in Builder: Tools > Device Manager, or *Device manager* in the toolbar): add a device, choose *Radboud Buttonbox (BITSI)*, give it a label, e.g. `radboudbox`. *Port* empty takes the first buttonbox found. Devices are stored in the PsychoPy settings of each computer: set them up again on the lab computer, with the same label.
+1. Device Manager (in Builder: Tools > Device Manager, or *Device manager* in the toolbar): add a device, choose *BITSI buttonbox*, give it a label, e.g. `bitsi`. *Port* empty takes the first buttonbox found. Devices are stored in the PsychoPy settings of each computer: set them up again on the lab computer, with the same label.
 2. Add a **Button Box** component to the trial Routine and choose the device. *Allowed buttons*: e.g. `0, 1` for A and B (empty: all). *Correct answer*: a button number, e.g. `$corrAns` with 0 or 1 in the conditions file.
-3. For a trigger at the stimulus onset: a **Radboud Buttonbox Trigger** component with the same start time as the stimulus and *Sync timing with screen refresh* on (the default): the value is sent at the flip that shows the stimulus.
+3. For a trigger at the stimulus onset: a **BITSI Trigger** component with the same start time as the stimulus and *Sync timing with screen refresh* on (the default): the value is sent at the flip that shows the stimulus.
 
 **Known PsychoPy issues** (2026.2.5, also in the release and dev branches on GitHub; not of this plugin):
 
 - The Button Box component saves `[name].rt` from an attribute it never fills: the reaction times in the data file stay empty. Add a Code component after it, *End Routine*: `thisExp.addData('buttonBox.rt', buttonBox.rt)` (with the name of the component).
-- The Button Box component uses the first button device in Device Manager, whatever device is chosen. With only a Radboud Buttonbox device this doesn't matter; don't add a Keyboard Button Box device next to it.
+- The Button Box component uses the first button device in Device Manager, whatever device is chosen. With only a BITSI device this doesn't matter; don't add a Keyboard Button Box device next to it.
 - The Button Box component with *Store* first replaces button A by a later press, because its number is 0 (seen in 2026.2.5; the other buttons are right). With *Force end of Routine* on, only a press in the same frame can do that. With it off, use *Store* all and take the first one.
 - The Sound Sensor component with *Store* first response keeps the last one.
 
@@ -84,11 +86,11 @@ Responses that span several Routines (start in one, end in a later one) are kept
 
 ## Demo: audio latency tester
 
-`demo/radboudbox_latency_audio_tester.psyexp` (in the repository, not in the pip package) is the PsychoPy version of the OpenSesame audio latency tester of the lab-validation-toolbox (`OpenSesame_-_latency_audio_tester_-_default_sampler_-_v12.4.osexp`): a beep of 2000 Hz (100 ms) plays from the speaker, the sound key of the box hears it and sends S, and the time between them is the audio latency. The six beep files and their conditions are those of the OpenSesame tester (2 channels; 16 and 32 bit; 48, 96 and 192 kHz).
+`demo/bitsi_latency_audio_tester.psyexp` (in the repository, not in the pip package) is the PsychoPy version of the OpenSesame audio latency tester of the lab-validation-toolbox (`OpenSesame_-_latency_audio_tester_-_default_sampler_-_v12.4.osexp`): a beep of 2000 Hz (100 ms) plays from the speaker, the sound key of the box hears it and sends S, and the time between them is the audio latency. The six beep files and their conditions are those of the OpenSesame tester (2 channels; 16 and 32 bit; 48, 96 and 192 kHz).
 
-Set up once on the lab computer, in Device Manager: a device *Radboud Buttonbox (BITSI) sound/voice key* with the label `soundkey`, *Key* sound, *Calibrate at the start* off (the tester calibrates after a key press, as the OpenSesame tester). Put the microphone of the sound key at the speaker.
+Set up once on the lab computer, in Device Manager: a device *BITSI sound/voice key* with the label `soundkey`, *Key* sound, *Calibrate at the start* off (the tester calibrates after a key press, as the OpenSesame tester). Put the microphone of the sound key at the speaker.
 
-The tester asks, as the OpenSesame one, for feedback on each trial (1 yes, 2 no) and N (1, 30, 100 or 300 beeps per condition), calibrates the sound key (be silent for 1 s), and then plays the beeps. Each trial: a Sound component plays the beep, a Sound Sensor component starts detection (Detect Sound) in the same frame and waits up to 1 s for S, and a Code component computes `audio_latency` (ms) = the time S arrived − the requested onset of the beep. Per trial, the data file has `audio_latency`, the statistics of the condition so far (`latency_mean`, `latency_std`, `latency_rms` (RMS of successive differences), `latency_min`, `latency_max`, `latency_range`, computed as in the OpenSesame tester), `n_trials`, `n_timeouts`, `speaker_sample_rate`, the session timer (`beeps_done`, `time_passed`, `time_left`), the system (`os_version`, `kernel`, `os_build`) and the box (`radboudbox_type`, `radboudbox_port`, `radboudbox_id_string`, `radboudbox_port_settings`, ...).
+The tester asks, as the OpenSesame one, for feedback on each trial (1 yes, 2 no) and N (1, 30, 100 or 300 beeps per condition), calibrates the sound key (be silent for 1 s), and then plays the beeps. Each trial: a Sound component plays the beep, a Sound Sensor component starts detection (Detect Sound) in the same frame and waits up to 1 s for S, and a Code component computes `audio_latency` (ms) = the time S arrived − the requested onset of the beep. Per trial, the data file has `audio_latency`, the statistics of the condition so far (`latency_mean`, `latency_std`, `latency_rms` (RMS of successive differences), `latency_min`, `latency_max`, `latency_range`, computed as in the OpenSesame tester), `n_trials`, `n_timeouts`, `speaker_sample_rate`, the session timer (`beeps_done`, `time_passed`, `time_left`), the system (`os_version`, `kernel`, `os_build`) and the box (`bitsi_type`, `bitsi_port`, `bitsi_id_string`, `bitsi_port_settings`, ...).
 
 Differences with the OpenSesame tester:
 
@@ -110,8 +112,8 @@ from psychopy import core
 from psychopy.hardware import DeviceManager
 
 buttons = DeviceManager.addDevice(
-    deviceClass='psychopy_radboudbox.radboudbox.RadboudboxButtonGroup',
-    deviceName='radboudbox', port='', extendedMode=True)
+    deviceClass='psychopy_bitsi.bitsi.BitsiButtonGroup',
+    deviceName='bitsi', port='', extendedMode=True)
 clock = core.Clock()
 buttons.resetTimer(clock)
 buttons.clearResponses()
@@ -124,7 +126,7 @@ for response in buttons.getResponses(state=True):   # presses only
 print(buttons.sendCommand('Analog In 1'))
 ```
 
-The Trigger and Control components use `RadboudboxSender(device='radboudbox')`: its own status per component, and `sendMarker()` and `sendCommand()` of the device. `RadboudboxSoundSensorGroup(sensor='voice')` is the voice key: `clearResponses()` starts detection, the box then sends one response at the next sound. `RadboudboxDevice.portInfo` has the box and its port settings (the log variables of the OpenSesame plugin, without `radboudbox_`).
+The Trigger and Control components use `BitsiSender(device='bitsi')`: its own status per component, and `sendMarker()` and `sendCommand()` of the device. `BitsiSoundSensorGroup(sensor='voice')` is the voice key: `clearResponses()` starts detection, the box then sends one response at the next sound. `BitsiDevice.portInfo` has the box and its port settings (the log variables of the OpenSesame plugin, without `bitsi_`).
 
 
 ## Buttonboxes
@@ -146,13 +148,13 @@ The Trigger and Control components use `RadboudboxSender(device='radboudbox')`: 
 
 **Windows.** Switch off what can run in between during an experiment, such as Windows Update.
 
-**Triggers.** Radboud Buttonbox Trigger works on all boxes, in both modes and with all firmware.
+**Triggers.** BITSI Trigger works on all boxes, in both modes and with all firmware.
 
 
 ## Development
 
-- `tools/make_icons.py` makes the component icons, a PNG of 48 and 96 px per Builder theme (`psychopy_radboudbox/components/<theme>/`): Builder looks for them there, and does not open without them.
-- `tools/build_demo.py` builds `demo/radboudbox_latency_audio_tester.psyexp` with the Builder API; the code of its Code components is in `tools/demo_code/`. Change the demo there and build it again, or edit the `.psyexp` in Builder (then the script is out of date).
+- `tools/make_icons.py` makes the component icons, a PNG of 48 and 96 px per Builder theme (`psychopy_bitsi/components/<theme>/`): Builder looks for them there, and does not open without them.
+- `tools/build_demo.py` builds `demo/bitsi_latency_audio_tester.psyexp` with the Builder API; the code of its Code components is in `tools/demo_code/`. Change the demo there and build it again, or edit the `.psyexp` in Builder (then the script is out of date).
 - Tests (need PsychoPy and a display; on Linux without a screen use `xvfb-run`; a simulated box, no hardware):
 
       xvfb-run -a python -m pytest tests

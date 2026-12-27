@@ -1,5 +1,5 @@
 """
-Build the demo experiment demo/radboudbox_latency_audio_tester.psyexp with
+Build the demo experiment demo/bitsi_latency_audio_tester.psyexp with
 PsychoPy's Builder API: the PsychoPy version of the audio latency tester
 (default sampler) of the lab-validation-toolbox. The code of its Code
 components is in tools/demo_code/. Needs PsychoPy and this plugin
@@ -21,8 +21,8 @@ from psychopy.experiment.components.text import TextComponent
 from psychopy.experiment.loops import TrialHandler
 
 plugins.scanPlugins()
-assert plugins.loadPlugin('psychopy-radboudbox')
-from psychopy_radboudbox.components import RadboudboxControlComponent  # noqa
+assert plugins.loadPlugin('psychopy-bitsi')
+from psychopy_bitsi.components import BitsiControlComponent  # noqa
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / 'demo'
@@ -30,9 +30,9 @@ CODE = ROOT / 'tools' / 'demo_code'
 DEVICE = 'soundkey'
 
 exp = experiment.Experiment()
-exp.name = 'radboudbox_latency_audio_tester'
+exp.name = 'bitsi_latency_audio_tester'
 settings = exp.settings.params
-settings['expName'].val = 'radboudbox_latency_audio_tester'
+settings['expName'].val = 'bitsi_latency_audio_tester'
 settings['Full-screen window'].val = False
 settings['Window size (pixels)'].val = [1280, 720]
 settings['color'].val = 'black'
@@ -101,7 +101,7 @@ calibration = experiment.routines.Routine('calibration', exp)
 exp.addRoutine('calibration', calibration)
 calibration.addComponent(text(exp, 'calibration', 'calibrationText',
                               'Starting calibration', stop=1.2))
-calibration.addComponent(RadboudboxControlComponent(
+calibration.addComponent(BitsiControlComponent(
     exp, 'calibration', name='calibrateSound', deviceLabel=DEVICE,
     command='Calibrate Sound', startVal=0.1, stopVal=''))
 flow.append(calibration)
@@ -157,5 +157,5 @@ exp.flow.addLoop(trials, startPos=first + 1, endPos=first + 2)
 exp.flow.addLoop(conditions, startPos=first, endPos=first + 4)
 exp.flow.addRoutine(done, len(exp.flow))
 
-exp.saveToXML(str(DEMO / 'radboudbox_latency_audio_tester.psyexp'))
-print(f"saved {DEMO / 'radboudbox_latency_audio_tester.psyexp'}")
+exp.saveToXML(str(DEMO / 'bitsi_latency_audio_tester.psyexp'))
+print(f"saved {DEMO / 'bitsi_latency_audio_tester.psyexp'}")

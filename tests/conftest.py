@@ -1,7 +1,7 @@
 # Copyright (C) 2016-2026 Bob Rosbag <mail@bobrosbag.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""A simulated Radboud Buttonbox: a fake pyserial port that rusocsci
+"""A simulated BITSI: a fake pyserial port that rusocsci
 opens. It sends the ID string after the DTR reset, records what is
 written, answers Analog In, and sends characters when a test asks.
 """
@@ -113,7 +113,7 @@ class FakeSerial:
 @pytest.fixture
 def fake_box(monkeypatch):
     """Returns a function that connects a FakeBox to a port name."""
-    from psychopy_radboudbox import portcheck
+    from psychopy_bitsi import portcheck
     FakeSerial.boxes = {}
     monkeypatch.setattr(serial, 'Serial', FakeSerial)
     # The port names of the fake boxes are not files

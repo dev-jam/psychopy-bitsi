@@ -1,5 +1,5 @@
 """
-Make the component icons of psychopy-radboudbox: a button box with a badge
+Make the component icons of psychopy-bitsi: a button box with a badge
 per component, as PNG for each Builder theme (`<theme>/<stem>.png` 48 px and
 `<theme>/<stem>@2x.png` 96 px, next to the components module). Builder
 reads `<folder of iconFile>/<theme>/<stem>*.png`; without these folders the
@@ -14,13 +14,13 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-COMPONENTS = (Path(__file__).resolve().parent.parent / 'psychopy_radboudbox'
+COMPONENTS = (Path(__file__).resolve().parent.parent / 'psychopy_bitsi'
               / 'components')
 
 # icon stem: badge
 ICONS = {
-    'radboudboxTrigger': 'pulse',
-    'radboudboxControl': 'sliders',
+    'bitsiTrigger': 'pulse',
+    'bitsiControl': 'sliders',
 }
 
 # Color of the box per theme; the buttons and badges have their own colors

@@ -1,5 +1,5 @@
 """
-This file is part of psychopy-radboudbox.
+This file is part of psychopy-bitsi.
 
 Copyright (C) 2016-2026 Bob Rosbag <mail@bobrosbag.nl>
 
@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
-Finding the port of the Radboud Buttonbox and checking its port settings:
+Finding the port of the BITSI and checking its port settings:
 the latency timer (BITSI 2015), the COM port number and the FIFO buffers
 (Windows) and ModemManager (BITSI 2018, Linux). Ported from the init item
 of opensesame-plugin-radboudbox 7.0.1, without OpenSesame.
@@ -34,7 +34,7 @@ import sys
 from psychopy import logging
 
 
-class RadboudboxError(Exception):
+class BitsiError(Exception):
     """An error the user must understand: a wrong setting, a missing box,
     or wrong port settings.
     """
@@ -85,7 +85,7 @@ REGISTRY_SERIALCOMM = r'HARDWARE\DEVICEMAP\SERIALCOMM'
 COM_NUMBER_MAX = 9
 
 PORT_SETTINGS_CURRENT = (
-    'The port settings of the Radboud Buttonbox on {port} are wrong:\n\n'
+    'The port settings of the BITSI on {port} are wrong:\n\n'
     'Current settings are:\n\n'
     '{current}\n\n')
 PORT_SETTINGS_MESSAGE = PORT_SETTINGS_CURRENT + (
@@ -123,7 +123,7 @@ PORT_SETTINGS_FIX_COM = (
     'Now you should see:\n\n' + PORT_SETTINGS_COM)
 # The warning when the port settings can't be read from the registry
 PORT_SETTINGS_UNREAD = (
-    'Could not read the port settings of the Radboud Buttonbox on {port}: '
+    'Could not read the port settings of the BITSI on {port}: '
     'its registry key was not found or could not be read, or several keys '
     'have this port name and the connected box could not be told '
     'apart.{why}\n\n'
@@ -152,7 +152,7 @@ PORT_SETTINGS_FIX_LINUX = (
 PORT_SETTINGS_MESSAGE_LINUX = PORT_SETTINGS_CURRENT + PORT_SETTINGS_FIX_LINUX
 # The warning when the latency timer can't be read from sysfs
 LATENCY_TIMER_UNREAD_LINUX = (
-    'Could not read the latency timer of the Radboud Buttonbox on {port} '
+    'Could not read the latency timer of the BITSI on {port} '
     '({sysfs}).' + LATENCY_TIMER_WHY + '\n\n'
     'It should be:\n\n'
     '    Latency Timer (msec): 1\n\n' + PORT_SETTINGS_FIX_LINUX)
@@ -165,13 +165,13 @@ PROC = '/proc'
 SYSFS_TTY = '/sys/class/tty'
 UDEV_DATA = '/run/udev/data'
 MODEM_MANAGER_WARNING = (
-    'ModemManager is running and may use the Radboud Buttonbox on {port}: '
+    'ModemManager is running and may use the BITSI on {port}: '
     'when the box is connected, ModemManager can open its port and send '
     'modem commands to it. To make ModemManager ignore the box, run:\n\n'
     '    echo \'ATTRS{{idVendor}}=="{vid:04x}", '
     'ENV{{ID_MM_DEVICE_IGNORE}}="1", '
     'ENV{{ID_MM_PORT_IGNORE}}="1"\' | sudo tee '
-    '/etc/udev/rules.d/99-radboudbox-modemmanager.rules\n'
+    '/etc/udev/rules.d/99-bitsi-modemmanager.rules\n'
     '    sudo udevadm control --reload-rules\n\n'
     'then disconnect and reconnect the box. For a Teensy, the udev rules '
     'of PJRC (https://www.pjrc.com/teensy/00-teensy.rules) do the same. Or '
@@ -181,7 +181,7 @@ WRONG_PORT_SETTINGS_WARNING = (
     '\n\nWrong port settings is set to warning: the experiment continues.')
 
 # Names of the port information that PortCheck collects (the
-# radboudbox_<name> log variables of the OpenSesame plugin). None is
+# bitsi_<name> log variables of the OpenSesame plugin). None is
 # unknown; 'NA' for settings that the box or the system doesn't have
 PORT_INFO_NAMES = (
     'type', 'port', 'driver', 'id_string', 'port_settings',
@@ -209,7 +209,7 @@ PORT_NAME_TWICE = (
     'Advanced\n\n'
     'Then restart the computer.')
 PORT_NOT_ACTIVE = (
-    'Windows shows the Radboud Buttonbox as {port}, but there is no port with '
+    'Windows shows the BITSI as {port}, but there is no port with '
     'that name. This happens after its COM port number was changed, or when '
     'another device had the same number.\n\n'
     'Disconnect the box and connect it again. When that does not help, '
@@ -350,7 +350,7 @@ def check_port_name(port):
     """Two devices with one COM number: another box could be opened."""
     devices = devices_with_name(port)
     if len(devices) > 1:
-        raise RadboudboxError(PORT_NAME_TWICE.format(
+        raise BitsiError(PORT_NAME_TWICE.format(
             port=port, devices='\n'.join(
                 f'    {info.description}, {info.hwid}'
                 for info in devices)))
@@ -570,23 +570,23 @@ def find_port(ports, device_id):
     boxes = [p for p in ports if not is_other_device(p)]
     others = [p for p in ports if is_other_device(p)]
     if not ports:
-        raise RadboudboxError('Could not find the Radboud Buttonbox: no USB '
-                              'serial device found')
+        raise BitsiError('Could not find the BITSI: no USB '
+                         'serial device found')
     if device_id is None:
         if boxes:
             return boxes[0]
-        raise RadboudboxError(
-            f'Could not find the Radboud Buttonbox. Other USB serial '
+        raise BitsiError(
+            f'Could not find the BITSI. Other USB serial '
             f'devices: {describe(others)}')
     if not -len(ports) <= device_id < len(ports):
-        raise RadboudboxError(
-            f'Could not find the Radboud Buttonbox: no USB serial device '
+        raise BitsiError(
+            f'Could not find the BITSI: no USB serial device '
             f'with device id {device_id} (0 is the device connected last). '
             f'USB serial devices: {describe(ports)}')
     port = ports[device_id]
     if is_other_device(port):
-        raise RadboudboxError(
-            f'Could not find the Radboud Buttonbox: device id {device_id} '
+        raise BitsiError(
+            f'Could not find the BITSI: device id {device_id} '
             f'is another USB device: {describe([port])}. Buttonboxes: '
             f'{describe(boxes)}')
     return port
@@ -594,7 +594,7 @@ def find_port(ports, device_id):
 
 class PortCheck:
     """Checks the settings of the buttonbox port. wrong_port_settings is
-    'error' (raise RadboudboxError) or 'warning' (log it and go on).
+    'error' (raise BitsiError) or 'warning' (log it and go on).
     The results are in self.info (see PORT_INFO_NAMES).
     """
 
@@ -648,7 +648,7 @@ class PortCheck:
         if self.wrong_port_settings == 'warning':
             logging.warning(message + WRONG_PORT_SETTINGS_WARNING)
             return
-        raise RadboudboxError(message)
+        raise BitsiError(message)
 
     def _check_modem_manager(self, port, info):
         if not modem_manager_running():
