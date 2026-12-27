@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "psychopy-bitsi"
-version = "0.2.0"
+version = "0.3.0"
 description = "PsychoPy plugin for the BITSI buttonbox of the Radboud University: button responses, sound and voice key, and triggers"
 authors = ["Bob Rosbag <mail@bobrosbag.nl>"]
 readme = "README.md"
