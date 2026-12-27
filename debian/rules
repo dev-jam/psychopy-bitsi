@@ -1,6 +1,6 @@
 #!/usr/bin/make -f
 
-export PYBUILD_NAME = psychopy_radboudbox
+export PYBUILD_NAME = psychopy_bitsi
 # The tests need PsychoPy, which is not in Debian yet.
 export PYBUILD_DISABLE = test
 
